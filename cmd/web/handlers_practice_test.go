@@ -161,7 +161,7 @@ func wantRefusedFile(t *testing.T, rec *httptest.ResponseRecorder, fileName stri
 	if got := rec.Header().Get("HX-Push-Url"); got != "/practices/import" || rec.Header().Get("HX-Retarget") != "body" {
 		t.Errorf("the import should open the page saying the file can't be used, but the address became %q.\n\nThe page showed:\n%s", got, visibleText(rec.Body.String()))
 	}
-	wantBodyContains(t, rec, "This file can't be used", "No teams were made.", `hx-history="false"`)
+	wantBodyContains(t, rec, "No practice was set up", `hx-history="false"`)
 	if fileName != "" {
 		wantBodyContains(t, rec, fileName)
 	}
@@ -216,8 +216,8 @@ func TestOrganizerImportsReportWithMissingColumn(t *testing.T) {
 	wantRefused(t, rec)
 	wantBodyContains(t, rec,
 		"The file has no Jäsennumero column.",
-		"Select these columns in MyClub's export dialog and export again.",
-		"Choose another file",
+		"Select these columns when you export from MyClub, then upload the file again.",
+		"Upload another file",
 	)
 }
 
@@ -235,7 +235,7 @@ func TestOrganizerImportsReportExportedInEnglish(t *testing.T) {
 	wantNoPractice(t, app, rec)
 	wantRefused(t, rec)
 	wantBodyContains(t, rec,
-		"Tiumo found none of the columns it needs.",
+		"None of the columns Tiumo needs are in the file.",
 		"Export the report from MyClub in Finnish.",
 	)
 }
@@ -308,7 +308,7 @@ func TestOrganizerImportsReportWithUnreadableMyClubID(t *testing.T) {
 
 	practicePath := wantPracticeCreated(t, rec)
 	wantBodyContains(t, rec,
-		"3/4 attending players in the teams",
+		"3 of 4 in the teams",
 		"1 player left out",
 		"Esimerkki Ihminen",
 		"is not a number.",
@@ -363,28 +363,28 @@ func TestImportSummaryView(t *testing.T) {
 	}{
 		{name: "everyone in", placed: 4, readable: 4, wantCount: "All 4 players in the teams"},
 		{name: "one unreadable ID", placed: 3, readable: 3, skipped: []file.SkippedRow{invalidID},
-			wantCount: "3/4 attending players in the teams", wantLeftOut: "1 player left out",
+			wantCount: "3 of 4 in the teams", wantLeftOut: "1 player left out.",
 			wantWhere: []string{"Row 9 in the file"}, wantLabels: []string{"Testi Pelaaja"}},
 		{name: "two left out", placed: 2, readable: 2, skipped: []file.SkippedRow{invalidID, missingID},
-			wantCount: "2/4 attending players in the teams", wantLeftOut: "2 players left out",
+			wantCount: "2 of 4 in the teams", wantLeftOut: "2 players left out.",
 			wantWhere: []string{"Row 9 in the file", "Row 7 in the file"}},
 		{name: "unrecognised answer is listed but not counted", placed: 4, readable: 4, skipped: []file.SkippedRow{unknownAnswer},
-			wantCount: "All 4 players in the teams", wantLeftOut: "1 player left out",
+			wantCount: "All 4 players in the teams", wantLeftOut: "1 player left out.",
 			wantWhere: []string{""}, wantIDs: []string{"9005"}},
 		{name: "a row without a name is labelled by its row", placed: 1, readable: 1, skipped: []file.SkippedRow{noName},
-			wantCount: "1/2 attending players in the teams", wantLeftOut: "1 player left out",
+			wantCount: "1 of 2 in the teams", wantLeftOut: "1 player left out.",
 			wantLabels: []string{"Row 5"}},
 		{name: "a single attending player in the teams", placed: 1, readable: 1, wantCount: "1 player in the teams"},
 		{name: "every attending row unreadable", placed: 0, readable: 0, skipped: []file.SkippedRow{invalidID, missingID},
-			wantCount: "0/2 attending players in the teams", wantLeftOut: "2 players left out",
+			wantCount: "0 of 2 in the teams", wantLeftOut: "2 players left out.",
 			wantWhere: []string{"Row 9 in the file", "Row 7 in the file"}},
 		{name: "no attending rows, only an unrecognised answer", placed: 0, readable: 0, skipped: []file.SkippedRow{unknownAnswer},
-			wantCount: "All 0 players in the teams", wantLeftOut: "1 player left out",
+			wantCount: "All 0 players in the teams", wantLeftOut: "1 player left out.",
 			wantWhere: []string{""}, wantIDs: []string{"9005"}},
 		{name: "not in the roster is counted and listed after unreadable rows", placed: 2, readable: 3,
 			skipped:     []file.SkippedRow{invalidID},
 			notInRoster: []file.PlayerRow{{MyclubID: 9004, Name: "Kuvitteellinen Henkilö"}},
-			wantCount:   "2/4 attending players in the teams", wantLeftOut: "2 players left out",
+			wantCount:   "2 of 4 in the teams", wantLeftOut: "2 players left out.",
 			wantWhere: []string{"Row 9 in the file", ""}, wantIDs: []string{"", "9004"}, wantLabels: []string{"Testi Pelaaja", "Kuvitteellinen Henkilö"}},
 	}
 	for _, tt := range tests {
@@ -437,7 +437,7 @@ func TestOrganizerImportsReportWithAttendingPlayerNotInRoster(t *testing.T) {
 
 	practicePath := wantPracticeCreated(t, rec)
 	wantBodyContains(t, rec,
-		"3/4 attending players in the teams",
+		"3 of 4 in the teams",
 		"1 player left out",
 		"Esimerkki Ihminen",
 		"Not in your roster.",
@@ -463,11 +463,11 @@ func TestOrganizerImportsReportWhereNoAttendingPlayerIsInRoster(t *testing.T) {
 	wantRefused(t, rec)
 	wantBodyContains(t, rec,
 		`name="attendance-list"`,
-		"None of the attending players could be put in the teams.",
+		"None of the attending players are in Players.",
 		"Esimerkki Ihminen",
 		"Kuvitteellinen Henkilö",
 		"Not in your roster.",
-		"Add missing players in Players before the next practice.",
+		"Add them in Players, then upload the file again.",
 		`href="/players"`,
 		"2 rows",
 	)
@@ -489,7 +489,7 @@ func TestOrganizerImportsReportWhereEveryAttendingRowIsUnreadable(t *testing.T) 
 	wantRefused(t, rec)
 	wantBodyContains(t, rec,
 		`name="attendance-list"`,
-		"None of the attending players could be put in the teams.",
+		"None of the attending players are in Players.",
 		"Esimerkki Ihminen",
 		"No MyClub ID",
 		"Kuvitteellinen Henkilö",
@@ -541,8 +541,8 @@ func TestOrganizerImportsReportForDateThatAlreadyHasPractice(t *testing.T) {
 		t.Fatalf("only the existing practice should exist, got %d (error: %v)", len(practices), err)
 	}
 	wantBodyContains(t, rec,
-		"A practice for this date already exists.",
-		"Open practice",
+		"A practice on this date already exists.",
+		"Open that practice",
 		practiceLink(existingID),
 		"2 rows",
 	)
@@ -578,7 +578,7 @@ func TestOrganizerImportsReportListingPlayerNotInRosterTwice(t *testing.T) {
 	))
 
 	wantPracticeCreated(t, rec)
-	wantBodyContains(t, rec, "1/2 attending players in the teams", "1 player left out")
+	wantBodyContains(t, rec, "1 of 2 in the teams", "1 player left out")
 }
 
 // A report where nobody is attending gets the plain message, even when a row
@@ -596,8 +596,8 @@ func TestOrganizerImportsReportWithNobodyAttendingAndAnUnknownAnswer(t *testing.
 
 	wantNoPractice(t, app, rec)
 	wantRefused(t, rec)
-	wantBodyContains(t, rec, "The report has no attending players.", "Check that you exported the right practice.")
-	wantBodyLacks(t, rec, "None of the attending players could be put in the teams.")
+	wantBodyContains(t, rec, "Nobody in the report is attending.", "Check that you exported the right practice.")
+	wantBodyLacks(t, rec, "None of the attending players are in Players.")
 }
 
 // 06/S1: Organizer picks an attendance file on Home
@@ -661,7 +661,7 @@ func TestOrganizerChoosesAnotherFileAfterRefusal(t *testing.T) {
 		[]string{"Testi Pelaaja", "Osallistuu"},
 	))
 	wantRefused(t, refused)
-	wantBodyContains(t, refused, "Choose another file", `name="attendance-list"`, `hx-post="/practice"`)
+	wantBodyContains(t, refused, "Upload another file", `name="attendance-list"`, `hx-post="/practice"`)
 
 	req := client.reportRequest("Tapahtuma", reportRows(
 		[]string{"Jäsennumero", "Suku- ja etunimi", "Osallistuu"},
@@ -733,7 +733,7 @@ func TestOrganizerPicksReportWithoutRequiredColumn(t *testing.T) {
 		"Columns in this file",
 		"Suku- ja etunimi", "Osallistuu", "Sähköposti",
 		"Missing",
-		"Select these columns in MyClub's export dialog and export again.",
+		"Select these columns when you export from MyClub, then upload the file again.",
 	)
 	wantBodyLacks(t, rec, "Testi Pelaaja", "testi@example.com")
 }
@@ -752,7 +752,7 @@ func TestOrganizerPicksReportWithoutTwoRequiredColumns(t *testing.T) {
 	wantRefused(t, rec)
 	wantBodyContains(t, rec,
 		"The file has no Jäsennumero and Osallistuu columns.",
-		"Select these columns in MyClub's export dialog and export again.",
+		"Select these columns when you export from MyClub, then upload the file again.",
 	)
 }
 
@@ -772,7 +772,7 @@ func TestOrganizerPicksReportExportedInEnglish(t *testing.T) {
 	wantNoPractice(t, app, rec)
 	wantRefused(t, rec)
 	wantBodyContains(t, rec,
-		"Tiumo found none of the columns it needs.",
+		"None of the columns Tiumo needs are in the file.",
 		"Export the report from MyClub in Finnish.",
 		"Missing",
 		"Jäsennumero",
@@ -795,16 +795,16 @@ func TestOrganizerPicksFileThatIsNotExcel(t *testing.T) {
 	wantNoPractice(t, app, rec)
 	wantRefusedFile(t, rec, "osallistujat-2026-11-30.pdf")
 	wantBodyContains(t, rec,
-		"The file isn't an .xlsx file.",
-		"Export the practice's participants from MyClub as .xlsx.",
-		"Choose another file",
+		"It isn't an Excel file (.xlsx).",
+		"Export the attendance report from MyClub as .xlsx.",
+		"Upload another file",
 	)
 	wantBodyLacks(t, rec, "Columns in this file", "Missing", " rows")
 
 	// A file name without a date adds nothing: the file has to be replaced anyway.
 	noDate := client.do(client.uploadRequest("kuva.jpg", []byte("not a spreadsheet")))
 	wantRefusedFile(t, noDate, "kuva.jpg")
-	wantBodyContains(t, noDate, "The file isn't an .xlsx file.")
+	wantBodyContains(t, noDate, "It isn't an Excel file (.xlsx).")
 	wantBodyLacks(t, noDate, "The file name has no date")
 }
 
@@ -819,7 +819,7 @@ func TestOrganizerPicksFileTooBigToBeReport(t *testing.T) {
 	wantRefusedFile(t, rec, "")
 	wantBodyContains(t, rec,
 		"The file is too big to be a MyClub report.",
-		"Export the practice's participants from MyClub as .xlsx.",
+		"Export the attendance report from MyClub as .xlsx.",
 	)
 }
 
@@ -838,8 +838,8 @@ func TestOrganizerPicksReportWhoseFileNameHasNoDate(t *testing.T) {
 	wantRefusedFile(t, rec, "osallistujat.xlsx")
 	wantBodyContains(t, rec,
 		"The file name has no date, so Tiumo can't tell which practice it is for.",
-		"Pick the file with the name MyClub gave it.",
-		"Choose another file",
+		"Upload the file with the name MyClub gave it.",
+		"Upload another file",
 	)
 }
 
@@ -857,9 +857,9 @@ func TestOrganizerPicksReportWithNoDateAndMissingColumn(t *testing.T) {
 	wantRefusedFile(t, rec, "osallistujat.xlsx")
 	wantBodyContains(t, rec,
 		"The file has no Jäsennumero column.",
-		"Select these columns in MyClub's export dialog and export again.",
+		"Select these columns when you export from MyClub, then upload the file again.",
 		"The file name has no date, so Tiumo can't tell which practice it is for.",
-		"Pick the file with the name MyClub gave it.",
+		"Upload the file with the name MyClub gave it.",
 	)
 	page := html.UnescapeString(rec.Body.String())
 	if strings.Index(page, "The file has no Jäsennumero column.") > strings.Index(page, "The file name has no date") {

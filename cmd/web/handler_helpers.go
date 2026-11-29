@@ -6,17 +6,20 @@ import (
 	"strconv"
 
 	"github.com/Zigelzi/go-tiimit/cmd/web/components"
+	"github.com/Zigelzi/go-tiimit/cmd/web/view"
 	"github.com/a-h/templ"
 )
 
-func renderError(w http.ResponseWriter, r *http.Request, msg string) {
+// renderError leaves the page as it is and shows msg in the red banner at the
+// top. The messages are in messages.go.
+func renderError(w http.ResponseWriter, r *http.Request, msg view.ErrorMessage) {
 	w.Header().Set("HX-Reswap", "none")
 	components.ErrorBanner(msg).Render(r.Context(), w)
 }
 
 func renderOK(w http.ResponseWriter, r *http.Request, component templ.Component) {
 	component.Render(r.Context(), w)
-	components.ErrorBanner("").Render(r.Context(), w)
+	components.ErrorBanner(view.ErrorMessage{}).Render(r.Context(), w)
 }
 
 // renderWholePage replies to an htmx request with page in place of the whole

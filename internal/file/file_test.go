@@ -411,7 +411,6 @@ func TestPlayerAttendanceFiltering(t *testing.T) {
 		attendancePlayerRows   []AttendancePlayerRow
 		attendanceStatus       AttendanceStatus
 		expectedAttendanceRows []AttendancePlayerRow
-		expectedErr            error
 	}
 
 	defaultAttendancePlayerRows := []AttendancePlayerRow{
@@ -432,7 +431,6 @@ func TestPlayerAttendanceFiltering(t *testing.T) {
 				{PlayerRow: PlayerRow{MyclubID: 1111, Name: "Matti Meikäläinen"}, Attendance: AttendanceIn},
 				{PlayerRow: PlayerRow{MyclubID: 2222, Name: "Kaija Kaarela"}, Attendance: AttendanceIn},
 			},
-			expectedErr: nil,
 		},
 		{
 			name:                 "retrieves players marked as not attending",
@@ -442,7 +440,6 @@ func TestPlayerAttendanceFiltering(t *testing.T) {
 				{PlayerRow: PlayerRow{MyclubID: 3333, Name: "Teppo Teikäläinen"}, Attendance: AttendanceOut},
 				{PlayerRow: PlayerRow{MyclubID: 4444, Name: "Saija Sappi"}, Attendance: AttendanceOut},
 			},
-			expectedErr: nil,
 		},
 		{
 			name:                 "retrieves players who haven't responded",
@@ -452,30 +449,12 @@ func TestPlayerAttendanceFiltering(t *testing.T) {
 				{PlayerRow: PlayerRow{MyclubID: 5555, Name: "Aamos Kukko"}, Attendance: AttendanceUnknown},
 				{PlayerRow: PlayerRow{MyclubID: 6666, Name: "Kati Paarila"}, Attendance: AttendanceUnknown},
 			},
-			expectedErr: nil,
 		},
 	}
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			actualAttendanceRows, err := GetAttendanceRowsByStatus(testCase.attendancePlayerRows, testCase.attendanceStatus)
-
-			if testCase.expectedErr != nil {
-				if err == nil {
-					t.Error("expected error, got [nil]")
-					return
-				}
-
-				if errors.Is(err, testCase.expectedErr) == false {
-					t.Errorf("errors don't match: got [%s] want [%s]", err, testCase.expectedErr)
-				}
-
-			} else {
-				if err != nil {
-					t.Errorf("unexpected error: got [%v] want [nil]", err)
-					return
-				}
-			}
+			actualAttendanceRows := GetAttendanceRowsByStatus(testCase.attendancePlayerRows, testCase.attendanceStatus)
 
 			if len(actualAttendanceRows) != len(testCase.expectedAttendanceRows) {
 				t.Errorf("number of returned attendance player rows don't match: got [%d] want [%d]", len(actualAttendanceRows), len(testCase.expectedAttendanceRows))

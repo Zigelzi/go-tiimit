@@ -3,7 +3,7 @@ package components
 import "github.com/Zigelzi/go-tiimit/cmd/web/view"
 
 templ PracticePage(practice view.Practice) {
-	@ContentPageLayout("Practices", "Tick a name as you hand out a vest") {
+	@ContentPageLayout("Practices", "Tap a name as you hand out a vest") {
 		<div>
 			if practice.ImportSummary != nil {
 				@ImportSummary(*practice.ImportSummary)

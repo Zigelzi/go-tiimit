@@ -1,18 +1,38 @@
 package components
 
+import "github.com/Zigelzi/go-tiimit/cmd/web/view"
+
 // errorBannerSlot is the empty place on a page where ErrorBanner lands. It is
 // not an out-of-band swap itself, so a whole page sent to an htmx request
 // keeps it instead of handing it to the page being replaced.
 templ errorBannerSlot() {
-	<div id="app-error" class="mx-auto max-w-3xl px-gutter text-center"></div>
+	<div id="app-error" class="mx-auto max-w-3xl px-gutter"></div>
 }
 
-templ ErrorBanner(msg string) {
-	<div id="app-error" hx-swap-oob="true" class="mx-auto max-w-3xl px-gutter text-center">
-		if msg != "" {
-			<p class="bg-flag-700  py-2 rounded text-white">
-				{ msg }
-			</p>
+// ErrorBanner is the red banner at the top of the page: what didn't happen
+// and what to do next. It replaces the whole slot out of band, so a page
+// holds one at most; an empty msg clears it. Closing empties the slot and
+// keeps it, so a later error still has a place to land (07/R2).
+templ ErrorBanner(msg view.ErrorMessage) {
+	<div id="app-error" hx-swap-oob="true" class="mx-auto max-w-3xl px-gutter">
+		if msg.Title != "" {
+			@errorBannerContent(msg)
 		}
 	</div>
+}
+
+// errorBannerContent is what goes in the slot: the red banner itself.
+templ errorBannerContent(msg view.ErrorMessage) {
+	<div class="mt-3">
+		@banner(toneError, msg.Title, msg.Description, "alert", errorClose(msg.CanClose))
+	</div>
+}
+
+// errorClose is the red banner's ×, or nil when the page is no use until the
+// problem is fixed.
+func errorClose(canClose bool) templ.Component {
+	if !canClose {
+		return nil
+	}
+	return closeButton("Close", "document.getElementById('app-error').replaceChildren()")
 }

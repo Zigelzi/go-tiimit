@@ -228,7 +228,7 @@ type ImportSummary struct {
 }
 
 // CountLine returns how many attending players are in the teams, such as
-// "All 4 players in the teams" or "3/4 attending players in the teams".
+// "All 4 players in the teams" or "3 of 4 in the teams".
 func (s ImportSummary) CountLine() string {
 	if s.Placed == 1 && s.Attending == 1 {
 		return "1 player in the teams"
@@ -236,19 +236,19 @@ func (s ImportSummary) CountLine() string {
 	if s.Placed == s.Attending {
 		return fmt.Sprintf("All %d players in the teams", s.Attending)
 	}
-	return fmt.Sprintf("%d/%d attending players in the teams", s.Placed, s.Attending)
+	return fmt.Sprintf("%d of %d in the teams", s.Placed, s.Attending)
 }
 
-// LeftOutLine returns how many players were left out, or an empty string
-// when none were.
+// LeftOutLine returns how many players were left out, as a sentence, or an
+// empty string when none were.
 func (s ImportSummary) LeftOutLine() string {
 	switch len(s.LeftOut) {
 	case 0:
 		return ""
 	case 1:
-		return "1 player left out"
+		return "1 player left out."
 	default:
-		return fmt.Sprintf("%d players left out", len(s.LeftOut))
+		return fmt.Sprintf("%d players left out.", len(s.LeftOut))
 	}
 }
 
@@ -261,4 +261,22 @@ type SkippedPlayer struct {
 	MyClubID string
 	Reason   string
 	Where    string
+}
+
+// ErrorMessage is the text of a red banner: what didn't happen, what to do
+// next, and whether the organizer may close it. CanClose is false only where
+// the page is no use until the problem is fixed. The wording rules are in
+// spec/feedback-messages.md; the messages themselves are in cmd/web/messages.go.
+type ErrorMessage struct {
+	Title       string
+	Description string
+	CanClose    bool
+}
+
+// UploadErrors are the red banners for an upload that fails before Tiumo
+// answers it. The page carries them ready-made, since the browser shows them
+// with no reply from the server (static/upload.js).
+type UploadErrors struct {
+	TooBig  ErrorMessage
+	NotSent ErrorMessage
 }

@@ -6,7 +6,7 @@ import "time"
 import "github.com/Zigelzi/go-tiimit/cmd/web/view"
 import "github.com/Zigelzi/go-tiimit/internal/file"
 
-templ IndexPage(practiceSummaries []view.PracticeSummary, clubPlayerCount, userCount int) {
+templ IndexPage(practiceSummaries []view.PracticeSummary, clubPlayerCount, userCount int, uploadErrors view.UploadErrors) {
 	@HomeLayout("Home") {
 		// Not saved in htmx's history: Back after an upload loads Home again,
 		// with the new practice, instead of the copy from before it.
@@ -15,7 +15,7 @@ templ IndexPage(practiceSummaries []view.PracticeSummary, clubPlayerCount, userC
 			if user.IsLoggedIn {
 				<p class="text-sand-800 font-mono uppercase text-sm mb-2 mt-4">{ time.Now().Format("Monday _2 January") }</p>
 				<div>
-					@attendanceUpload() {
+					@attendanceUpload(uploadErrors) {
 						<span class="bg-pitch-500 hover:bg-pitch-800 rounded-xl p-5.5 block transition border border-sand-300">
 							<span class="block font-mono text-sand-200 text-xs uppercase">Upload attendance</span>
 							<span class="block text-white text-2xl font-bold">Set up teams</span>

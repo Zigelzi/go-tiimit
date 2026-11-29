@@ -1,0 +1,88 @@
+package components
+
+// The shape every banner shares, from the design project's "Error banner"
+// page: a border and a tinted header in the tone's colour, with an icon, the
+// title, an optional description and an optional ×; details go below the
+// header on white. Which tone to use and how the text is written:
+// spec/feedback-messages.md.
+
+// bannerTone is the banner's colour and icon.
+type bannerTone int
+
+const (
+	toneError   bannerTone = iota // nothing happened
+	toneWarning                   // done, but not completely
+	toneSuccess                   // done, and worth a check
+)
+
+// classes returns the border and header tint for the tone. Written out in
+// full so Tailwind finds them.
+func (t bannerTone) classes() (border, tint string) {
+	switch t {
+	case toneWarning:
+		return "border-warning-500", "bg-warning-50"
+	case toneSuccess:
+		return "border-success-500", "bg-success-50"
+	default:
+		return "border-error-600", "bg-error-50"
+	}
+}
+
+func (t bannerTone) border() string { b, _ := t.classes(); return b }
+func (t bannerTone) tint() string   { _, h := t.classes(); return h }
+
+// banner draws one banner. role is "alert" for a banner screen readers read
+// out when it arrives, or empty. close is the × button, or nil when the
+// banner can't be closed. Children go below the header.
+templ banner(tone bannerTone, title, description, role string, close templ.Component) {
+	<div
+		if role != "" {
+			role={ role }
+		}
+		class={ "overflow-hidden rounded-xl border-[1.5px] bg-white", tone.border() }
+	>
+		<div class={ "flex items-start gap-2.5 px-3.5 py-3", tone.tint() }>
+			@bannerIcon(tone)
+			<div class="min-w-0 grow">
+				<p class="text-base leading-snug font-bold">{ title }</p>
+				if description != "" {
+					<p class="mt-0.5 text-sm text-ink-800">{ description }</p>
+				}
+			</div>
+			if close != nil {
+				@close
+			}
+		</div>
+		{ children... }
+	</div>
+}
+
+// bannerIcon is the tone's 22px icon: a round ! for an error, a triangle for
+// a warning, a round check for a success. The shapes differ, not only the
+// colours, so the tone is clear without telling colours apart.
+templ bannerIcon(tone bannerTone) {
+	switch tone {
+		case toneWarning:
+			<svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" class="mt-0.5 shrink-0">
+				<path d="M11 2.5 L20.5 19 H1.5 Z" class="fill-warning-500 stroke-warning-500" stroke-width="2" stroke-linejoin="round"></path>
+				<rect x="10" y="8" width="2" height="6" rx="1" class="fill-ink-900"></rect>
+				<rect x="10" y="15.5" width="2" height="2" rx="1" class="fill-ink-900"></rect>
+			</svg>
+		case toneSuccess:
+			<span aria-hidden="true" class="mt-0.5 grid size-[22px] shrink-0 place-items-center rounded-full bg-success-500 text-[13px] font-bold text-white">✓</span>
+		default:
+			<span aria-hidden="true" class="mt-0.5 grid size-[22px] shrink-0 place-items-center rounded-full bg-error-600 text-sm font-bold text-white">!</span>
+	}
+}
+
+// closeButton is the banner's ×. label names what it closes for screen
+// readers; onClick is the script that closes it, a fixed string written in
+// code, never user input, which is why passing it unchecked is safe.
+templ closeButton(label, onClick string) {
+	<button
+		type="button"
+		class="-my-2.5 -mr-2 size-11 shrink-0 text-xl text-ink-800"
+		aria-label={ label }
+		hx-on:click={ templ.JSUnsafeFuncCall(onClick) }
+	>×</button>
+}

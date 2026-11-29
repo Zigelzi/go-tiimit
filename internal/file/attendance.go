@@ -30,14 +30,14 @@ func determineStatus(status string) AttendanceStatus {
 	return result
 }
 
-func GetAttendanceRowsByStatus(rows []AttendancePlayerRow, desired AttendanceStatus) ([]AttendancePlayerRow, error) {
+func GetAttendanceRowsByStatus(rows []AttendancePlayerRow, desired AttendanceStatus) []AttendancePlayerRow {
 	filteredRows := []AttendancePlayerRow{}
 	for _, row := range rows {
 		if row.Attendance == desired {
 			filteredRows = append(filteredRows, row)
 		}
 	}
-	return filteredRows, nil
+	return filteredRows
 }
 
 // RemoveDuplicates returns rows without the rows whose MyClub ID appeared in

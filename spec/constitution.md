@@ -84,6 +84,7 @@ Tiimit is used on both desktop and phone. About 90 % of production use is on a p
 - Function before polish: ship basic styling and keep moving; visual passes come later.
 - Usability over style on mobile: large tap targets and simple interactions win over visual refinement.
 - The line between the two: mobile usability essentials (tap-target size, readable text, reachable controls, obvious state) count as function, not polish.
+- Messages after an action (errors, warnings, an import's summary) follow [`feedback-messages.md`](feedback-messages.md).
 
 ## Data and privacy
 

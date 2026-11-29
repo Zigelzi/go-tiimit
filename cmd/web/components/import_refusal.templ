@@ -10,11 +10,10 @@ import (
 // what to do about it, and the way on. It carries hx-history="false" so htmx
 // doesn't save it in the browser's storage, since it can list names of
 // people outside the roster.
-templ ImportRefusalPage(refusal view.ImportRefusal) {
-	@ContentPageLayout("This file can't be used", "") {
+templ ImportRefusalPage(refusal view.ImportRefusal, uploadErrors view.UploadErrors) {
+	@ContentPageLayout("No practice was set up", "") {
 		<section hx-history="false" class="py-4">
-			<h2 class="text-2xl font-bold">This file can't be used</h2>
-			<p class="mt-1">No teams were made.</p>
+			<h2 class="text-2xl font-bold">No practice was set up</h2>
 			for _, reason := range refusal.Reasons {
 				<p class="mt-1">{ reason.Text }</p>
 			}
@@ -51,13 +50,13 @@ templ ImportRefusalPage(refusal view.ImportRefusal) {
 			}
 			<div class="mt-6 flex flex-col gap-3">
 				if refusal.ExistingPracticeURL != "" {
-					<a href={ templ.SafeURL(refusal.ExistingPracticeURL) } class="btn btn-primary block text-center">Open practice</a>
+					<a href={ templ.SafeURL(refusal.ExistingPracticeURL) } class="btn btn-primary block text-center">Open that practice</a>
 				} else {
 					if len(refusal.LeftOut) > 0 {
 						<a href="/players" class="btn btn-secondary block text-center">Go to Players</a>
 					}
-					@attendanceUpload() {
-						<span class="btn btn-primary block text-center">Choose another file</span>
+					@attendanceUpload(uploadErrors) {
+						<span class="btn btn-primary block text-center">Upload another file</span>
 					}
 				}
 			</div>

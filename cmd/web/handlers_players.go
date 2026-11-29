@@ -138,14 +138,14 @@ func (cfg *webConfig) handleEditPlayerRow(w http.ResponseWriter, r *http.Request
 	if err != nil {
 		log.Printf("failed to convert the id [%s] to int64 when getting edit player row: %v",
 			r.PathValue("id"), err)
-		renderError(w, r, "Couldn't get this player. Contact administrator.")
+		renderError(w, r, msgPlayerNotOpenedAddress)
 		return
 	}
 
 	dbPlayer, err := cfg.queries.GetPlayerById(r.Context(), playerId)
 	if err != nil && errors.Is(err, sql.ErrNoRows) == false {
 		log.Printf("failed to get player with id %d: %v", playerId, err)
-		renderError(w, r, "Couldn't get this player right now. Try again later.")
+		renderError(w, r, msgPlayerNotOpened)
 		return
 	}
 	viewPlayer := view.FromPlayer(player.FromDB(dbPlayer))
@@ -251,14 +251,14 @@ func (cfg *webConfig) handleViewPlayerRow(w http.ResponseWriter, r *http.Request
 	if err != nil {
 		log.Printf("failed to convert the id [%s] to int64 when getting player row: %v",
 			r.PathValue("id"), err)
-		renderError(w, r, "Couldn't get this player. Contact the administrator.")
+		renderError(w, r, msgPlayerNotShownAddress)
 		return
 	}
 
 	dbPlayer, err := cfg.queries.GetPlayerById(r.Context(), playerId)
 	if err != nil && errors.Is(err, sql.ErrNoRows) == false {
 		log.Printf("failed to get player with id [%d] when getting player row: %v", playerId, err)
-		renderError(w, r, "Couldn't get this player right now. Try again later.")
+		renderError(w, r, msgPlayerNotShown)
 		return
 	}
 	viewPlayer := view.FromPlayer(player.FromDB(dbPlayer))
@@ -269,14 +269,14 @@ func (cfg *webConfig) handleSetPlayerInactive(w http.ResponseWriter, r *http.Req
 	err := r.ParseForm()
 	if err != nil {
 		log.Printf("failed to parse form: %v", err)
-		renderError(w, r, "Couldn't update player activity status right now. Try again later.")
+		renderError(w, r, msgPlayerStatusNotChanged)
 		return
 	}
 
 	playerId, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
 		log.Printf("failed to convert the id [%s] to int64: %v", r.PathValue("id"), err)
-		renderError(w, r, "Couldn't update player activity status right now. Try again later.")
+		renderError(w, r, msgPlayerStatusNotChangedAddress)
 		return
 	}
 
@@ -286,14 +286,14 @@ func (cfg *webConfig) handleSetPlayerInactive(w http.ResponseWriter, r *http.Req
 		err = cfg.queries.SetPlayerInactive(r.Context(), playerId)
 		if err != nil {
 			log.Printf("failed to set player [%d] to inactive: %v", playerId, err)
-			renderError(w, r, "Couldn't set player to inactive. Try again later.")
+			renderError(w, r, msgPlayerNotSetInactive)
 			return
 		}
 		activePlayers, err := cfg.queries.GetActivePlayers(r.Context())
 
 		if err != nil && errors.Is(err, sql.ErrNoRows) == false {
 			log.Printf("failed to get active players when setting player [%d] inactive: %v", playerId, err)
-			renderError(w, r, "Couldn't set player to inactive. Try again later.")
+			renderError(w, r, msgPlayerNotSetInactive)
 			return
 		}
 		dbPlayers = activePlayers
@@ -301,13 +301,13 @@ func (cfg *webConfig) handleSetPlayerInactive(w http.ResponseWriter, r *http.Req
 		err = cfg.queries.SetPlayerActive(r.Context(), playerId)
 		if err != nil {
 			log.Printf("failed to set player [%d] to active: %v", playerId, err)
-			renderError(w, r, "Couldn't set player to active. Try again later.")
+			renderError(w, r, msgPlayerNotSetActive)
 			return
 		}
 		inactivePlayers, err := cfg.queries.GetInactivePlayers(r.Context())
 		if err != nil && errors.Is(err, sql.ErrNoRows) == false {
 			log.Printf("failed to get inactive players when setting player [%d] active: %v", playerId, err)
-			renderError(w, r, "Couldn't set player to active. Try again later.")
+			renderError(w, r, msgPlayerNotSetActive)
 			return
 		}
 		dbPlayers = inactivePlayers

@@ -74,6 +74,12 @@
   /* error: a failure where nothing happened (the error banner) */
   --color-error-50: oklch(0.965 0.022 28); /* banner header tint */
   --color-error-600: oklch(0.52 0.19 28); /* banner border and icon */
+  /* warning: done, but not completely (the import banner with players left out) */
+  --color-warning-50: oklch(0.965 0.035 75); /* banner header tint */
+  --color-warning-500: oklch(0.72 0.16 65); /* banner border and icon */
+  /* success: done, and the count is worth a check */
+  --color-success-50: oklch(0.965 0.03 148); /* banner header tint */
+  --color-success-500: oklch(0.62 0.17 148); /* banner border and icon */
 
   /* vest colours — team identity, match the real bibs */
   --color-vest-bibs: #109946;

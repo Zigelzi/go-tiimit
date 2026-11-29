@@ -29,7 +29,7 @@ func (cfg *webConfig) handleCreateInvite(w http.ResponseWriter, r *http.Request)
 	token, err := auth.MakeToken()
 	if err != nil {
 		log.Printf("failed to make an invite token: %v", err)
-		renderError(w, r, "Couldn't create the invitation. Try again later.")
+		renderError(w, r, msgInvitationNotCreated)
 		return
 	}
 	now := cfg.inviteNow()
@@ -42,7 +42,7 @@ func (cfg *webConfig) handleCreateInvite(w http.ResponseWriter, r *http.Request)
 	})
 	if err != nil {
 		log.Printf("failed to create an invite: %v", err)
-		renderError(w, r, "Couldn't create the invitation. Try again later.")
+		renderError(w, r, msgInvitationNotCreated)
 		return
 	}
 	log.Printf("created invite %d", invite.ID)
@@ -50,7 +50,7 @@ func (cfg *webConfig) handleCreateInvite(w http.ResponseWriter, r *http.Request)
 	expiryText, err := formatFinnishTime(expiresAt)
 	if err != nil {
 		log.Printf("failed to format the expiry time of invite %d: %v", invite.ID, err)
-		renderError(w, r, "Couldn't create the invitation. Try again later.")
+		renderError(w, r, msgInvitationNotCreated)
 		return
 	}
 	renderOK(w, r, components.InviteResult("/invites/"+token, expiryText))

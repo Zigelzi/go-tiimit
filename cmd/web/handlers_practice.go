@@ -48,7 +48,7 @@ func (cfg *webConfig) handleIndexPage(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	components.IndexPage(practiceSummaries, len(dbPlayers), int(userCount)).Render(r.Context(), w)
+	components.IndexPage(practiceSummaries, len(dbPlayers), int(userCount), uploadErrors).Render(r.Context(), w)
 }
 
 // handleRedirectHome sends the organizer to Home. It answers the old set-up
@@ -78,7 +78,7 @@ func (cfg *webConfig) handleCreatePractice(w http.ResponseWriter, r *http.Reques
 	}
 	if err != nil {
 		log.Printf("Error parsing file from form: %v", err)
-		renderError(w, r, "Couldn't set up new practice. Contact administrator.")
+		renderError(w, r, msgFileNotReceived)
 		return
 	}
 	defer formFile.Close()
@@ -91,7 +91,7 @@ func (cfg *webConfig) handleCreatePractice(w http.ResponseWriter, r *http.Reques
 	if errors.Is(err, file.ErrNotExcel) {
 		log.Printf("refused a file that isn't an Excel workbook: %v", err)
 		renderImportRefusal(w, r, view.ImportRefusal{FileName: header.Filename, Reasons: []view.RefusalReason{{
-			Text: "The file isn't an .xlsx file.",
+			Text: "It isn't an Excel file (.xlsx).",
 			Hint: hintExportAsExcel,
 		}}})
 		return
@@ -107,7 +107,7 @@ func (cfg *webConfig) handleCreatePractice(w http.ResponseWriter, r *http.Reques
 		log.Printf("failed to parse date from the file name: %v", dateErr)
 		refusal.Reasons = append(refusal.Reasons, view.RefusalReason{
 			Text: "The file name has no date, so Tiumo can't tell which practice it is for.",
-			Hint: "Pick the file with the name MyClub gave it.",
+			Hint: "Upload the file with the name MyClub gave it.",
 		})
 	}
 	if len(refusal.Reasons) > 0 {
@@ -116,21 +116,21 @@ func (cfg *webConfig) handleCreatePractice(w http.ResponseWriter, r *http.Reques
 	}
 	if err != nil && !errors.Is(err, file.ErrNoPlayers) {
 		log.Printf("failed to parse the attendance rows in handler: %v", err)
-		renderError(w, r, "Couldn't process file to set up a new practice right now. Check that the file is formatted correctly and try again.")
+		renderError(w, r, msgFileNotRead)
 		return
 	}
 
 	existingID, existingErr := cfg.queries.GetPracticeIDByDay(r.Context(), practiceDate.Format(time.DateOnly))
 	if existingErr == nil {
 		log.Printf("refused a second practice on [%s], practice [%d] exists", practiceDate.Format(time.DateOnly), existingID)
-		refusal.Reasons = []view.RefusalReason{{Text: "A practice for this date already exists."}}
+		refusal.Reasons = []view.RefusalReason{{Text: "A practice on this date already exists."}}
 		refusal.ExistingPracticeURL = fmt.Sprintf("/practices/%d", existingID)
 		renderImportRefusal(w, r, refusal)
 		return
 	}
 	if !errors.Is(existingErr, sql.ErrNoRows) {
 		log.Printf("failed to look for a practice on [%s]: %v", practiceDate.Format(time.DateOnly), existingErr)
-		renderError(w, r, "Couldn't set up new practice right now. Try again later.")
+		renderError(w, r, msgPracticeNotSetUp)
 		return
 	}
 
@@ -152,7 +152,7 @@ func (cfg *webConfig) handleCreatePractice(w http.ResponseWriter, r *http.Reques
 	if errors.Is(err, file.ErrNoPlayers) {
 		log.Printf("the report has no attending players")
 		refusal.Reasons = []view.RefusalReason{{
-			Text: "The report has no attending players.",
+			Text: "Nobody in the report is attending.",
 			Hint: "Check that you exported the right practice.",
 		}}
 		renderImportRefusal(w, r, refusal)
@@ -160,12 +160,7 @@ func (cfg *webConfig) handleCreatePractice(w http.ResponseWriter, r *http.Reques
 	}
 	log.Printf("parsed %d rows from attendance excel\n", len(attendanceRows))
 
-	confirmedRows, err := file.GetAttendanceRowsByStatus(attendanceRows, file.AttendanceIn)
-	if err != nil {
-		log.Printf("failed to get the confirmed rows in handler: %v", err)
-		renderError(w, r, "Couldn't get the confirmed players from the file to set up a new practice right now. Check that the file is formatted correctly and try again.")
-		return
-	}
+	confirmedRows := file.GetAttendanceRowsByStatus(attendanceRows, file.AttendanceIn)
 	confirmedRows = file.RemoveDuplicates(confirmedRows)
 
 	dbConfirmedPlayers := []db.Player{}
@@ -175,7 +170,7 @@ func (cfg *webConfig) handleCreatePractice(w http.ResponseWriter, r *http.Reques
 		if err != nil && errors.Is(err, sql.ErrNoRows) == false {
 			// Skipping the row would leave the player out without saying so.
 			log.Printf("failed to get confirmed player with myclub_id [%d]: %v", row.PlayerRow.MyclubID, err)
-			renderError(w, r, "Couldn't set up new practice right now. Try again later.")
+			renderError(w, r, msgPracticeNotSetUp)
 			return
 		} else if errors.Is(err, sql.ErrNoRows) {
 			log.Printf("tried to add player that doesn't exist with myclub_id [%d]", row.PlayerRow.MyclubID)
@@ -195,12 +190,7 @@ func (cfg *webConfig) handleCreatePractice(w http.ResponseWriter, r *http.Reques
 		Commented out now as nothing is done for these at the moment.
 
 
-		unknownRows, err := file.GetAttendanceRowsByStatus(attendanceRows, file.AttendanceUnknown)
-		if err != nil {
-			w.WriteHeader(http.StatusInternalServerError)
-			log.Printf("unable to get the possibly attending player rows in handler: %v", err)
-			return
-		}
+		unknownRows := file.GetAttendanceRowsByStatus(attendanceRows, file.AttendanceUnknown)
 
 		dbUnknownPlayers := []db.Player{}
 		for _, row := range unknownRows {
@@ -230,7 +220,7 @@ func (cfg *webConfig) handleCreatePractice(w http.ResponseWriter, r *http.Reques
 
 	if err != nil {
 		log.Printf("unable to distribute the players in handler. (team 1: %d players, team 2: %d players): %v", len(team1), len(team2), err)
-		renderError(w, r, "Couldn't distribute players to the practice right now. Try again later.")
+		renderError(w, r, msgPracticeNotSetUp)
 		return
 	}
 
@@ -245,7 +235,7 @@ func (cfg *webConfig) handleCreatePractice(w http.ResponseWriter, r *http.Reques
 	tx, err := cfg.db.BeginTx(r.Context(), nil)
 	if err != nil {
 		log.Printf("failed to begin a transaction on practice with date [%v]: %v", newPractice.Date, err)
-		renderError(w, r, "Couldn't set up new practice right now. Try again later.")
+		renderError(w, r, msgPracticeNotSetUp)
 		return
 	}
 	defer tx.Rollback()
@@ -254,7 +244,7 @@ func (cfg *webConfig) handleCreatePractice(w http.ResponseWriter, r *http.Reques
 	dbPracticeId, err := queryTx.CreatePractice(r.Context(), newPractice.Date)
 	if err != nil {
 		log.Printf("failed to create the practice with date [%v]: %v", newPractice.Date, err)
-		renderError(w, r, "Couldn't set up new practice right now. Try again later.")
+		renderError(w, r, msgPracticeNotSetUp)
 		return
 	}
 	for _, teamOnePlayer := range newPractice.TeamOnePlayers {
@@ -265,7 +255,7 @@ func (cfg *webConfig) handleCreatePractice(w http.ResponseWriter, r *http.Reques
 		})
 		if err != nil {
 			log.Printf("failed to add player [%d] to practice [%d] in team 1: %v", teamOnePlayer.Player.ID, dbPracticeId, err)
-			renderError(w, r, "Couldn't set up new practice right now. Try again later.")
+			renderError(w, r, msgPracticeNotSetUp)
 			return
 		}
 	}
@@ -278,21 +268,21 @@ func (cfg *webConfig) handleCreatePractice(w http.ResponseWriter, r *http.Reques
 		})
 		if err != nil {
 			log.Printf("failed to add player [%d] to practice [%d] in team 2: %v", teamTwoPlayer.Player.ID, dbPracticeId, err)
-			renderError(w, r, "Couldn't set up new practice right now. Try again later.")
+			renderError(w, r, msgPracticeNotSetUp)
 			return
 		}
 	}
 	err = tx.Commit()
 	if err != nil {
 		log.Printf("failed to commit the practice with date [%v]: %v", newPractice.Date, err)
-		renderError(w, r, "Couldn't set up new practice right now. Try again later.")
+		renderError(w, r, msgPracticeNotSetUp)
 		return
 	}
 	// REPO END
 	practiceView, err := cfg.practicePageView(r.Context(), dbPracticeId)
 	if err != nil {
 		log.Printf("failed to show the new practice [%d]: %v", dbPracticeId, err)
-		renderError(w, r, "The practice is set up, but couldn't be shown. Open it from Home.")
+		renderError(w, r, msgPracticeNotShown)
 		return
 	}
 	summary := importSummaryView(len(team1)+len(team2), len(confirmedRows), skippedRows, notInRoster)
@@ -358,14 +348,14 @@ func (cfg *webConfig) handleMovePlayer(w http.ResponseWriter, r *http.Request) {
 	practiceId, err := strconv.Atoi(r.PathValue("practice_id"))
 	if err != nil {
 		log.Printf("unable to parse practice id [%s] from path: %v", r.PathValue("practice_id"), err)
-		renderError(w, r, "Practice id needs to be a number. Contact administrator.")
+		renderError(w, r, msgPlayerNotMovedAddress)
 		return
 	}
 
 	playerId, err := strconv.Atoi(r.PathValue("player_id"))
 	if err != nil {
 		log.Printf("unable to parse player id [%s] from path: %v", r.PathValue("player_id"), err)
-		renderError(w, r, "Player id needs to be a number. Contact administrator.")
+		renderError(w, r, msgPlayerNotMovedAddress)
 		return
 	}
 
@@ -375,7 +365,7 @@ func (cfg *webConfig) handleMovePlayer(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		log.Printf("failed to get player with ID [%d] from practice [%d]: %v", playerId, practiceId, err)
-		renderError(w, r, "Couldn't move the player to new team right now. Try again later.")
+		renderError(w, r, msgPlayerNotMoved)
 		return
 	}
 
@@ -388,7 +378,7 @@ func (cfg *webConfig) handleMovePlayer(w http.ResponseWriter, r *http.Request) {
 		})
 		if err != nil {
 			log.Printf("failed to move player with ID [%d] from practice [%d] from team 1 to 2: %v", playerId, practiceId, err)
-			renderError(w, r, "Couldn't move the player to new team right now. Try again later.")
+			renderError(w, r, msgPlayerNotMoved)
 			return
 		}
 	case 2:
@@ -399,7 +389,7 @@ func (cfg *webConfig) handleMovePlayer(w http.ResponseWriter, r *http.Request) {
 		})
 		if err != nil {
 			log.Printf("failed to move player with ID [%d] from practice [%d] from team 2 to 1: %v", playerId, practiceId, err)
-			renderError(w, r, "Couldn't move the player to new team right now. Try again later.")
+			renderError(w, r, msgPlayerNotMoved)
 			return
 		}
 	}
@@ -411,14 +401,14 @@ func (cfg *webConfig) handleTogglePlayerVest(w http.ResponseWriter, r *http.Requ
 	practiceId, err := strconv.Atoi(r.PathValue("practice_id"))
 	if err != nil {
 		log.Printf("unable to parse practice id [%s] from path: %v", r.PathValue("practice_id"), err)
-		renderError(w, r, "Couldn't toggle the vest of a player. Contact administrator.")
+		renderError(w, r, msgVestNotSavedAddress)
 		return
 	}
 
 	playerId, err := strconv.Atoi(r.PathValue("player_id"))
 	if err != nil {
 		log.Printf("unable to parse player [%s] id from path: %v", r.PathValue("player_id"), err)
-		renderError(w, r, "Couldn't toggle the vest of a player. Contact administrator.")
+		renderError(w, r, msgVestNotSavedAddress)
 		return
 	}
 
@@ -428,7 +418,7 @@ func (cfg *webConfig) handleTogglePlayerVest(w http.ResponseWriter, r *http.Requ
 	})
 	if err != nil {
 		log.Printf("failed to toggle the player [%d] vest for practice [%d]: %v", playerId, practiceId, err)
-		renderError(w, r, "Couldn't toggle the vest of a player right now. Try again later.")
+		renderError(w, r, msgVestNotSaved)
 		return
 	}
 
@@ -439,7 +429,7 @@ func (cfg *webConfig) handleTogglePlayerVest(w http.ResponseWriter, r *http.Requ
 
 	if err != nil {
 		log.Printf("failed to get the players of practice [%d]: %v", practiceId, err)
-		renderError(w, r, "Couldn't toggle the vest of a player right now. Try again later.")
+		renderError(w, r, msgVestNotSaved)
 		return
 	}
 
@@ -460,20 +450,20 @@ func (cfg *webConfig) handleViewTeam(w http.ResponseWriter, r *http.Request) {
 	practiceId, err := strconv.Atoi(r.PathValue("practice_id"))
 	if err != nil {
 		log.Printf("unable to parse practice id [%s] from path: %v", r.PathValue("practice_id"), err)
-		renderError(w, r, "Couldn't display team. Contact administrator.")
+		renderError(w, r, msgTeamNotShownAddress)
 		return
 	}
 
 	teamNumber, err := strconv.Atoi(r.PathValue("team_number"))
 	if err != nil {
 		log.Printf("unable to parse team number [%s] from path: %v", r.PathValue("team_number"), err)
-		renderError(w, r, "Couldn't display team. Contact administrator.")
+		renderError(w, r, msgTeamNotShownAddress)
 		return
 	}
 
 	if teamNumber < 1 || teamNumber > 2 {
 		log.Println("team number must be 1 or 2")
-		renderError(w, r, "Couldn't display team. Contact administrator.")
+		renderError(w, r, msgTeamNotShownAddress)
 		return
 	}
 	dbTeamPlayers, err := cfg.queries.GetPracticeTeamPlayers(r.Context(), db.GetPracticeTeamPlayersParams{
@@ -483,7 +473,7 @@ func (cfg *webConfig) handleViewTeam(w http.ResponseWriter, r *http.Request) {
 
 	if err != nil {
 		log.Printf("failed to get the players of practice [%d]: %v", practiceId, err)
-		renderError(w, r, "Couldn't display team right now. Try again later.")
+		renderError(w, r, msgTeamNotShown)
 		return
 	}
 
@@ -506,18 +496,18 @@ const importRefusalPath = "/practices/import"
 // renderImportRefusal replies to an upload with the page saying the file
 // can't be used, at its own address.
 func renderImportRefusal(w http.ResponseWriter, r *http.Request, refusal view.ImportRefusal) {
-	renderWholePage(w, r, importRefusalPath, components.ImportRefusalPage(refusal))
+	renderWholePage(w, r, importRefusalPath, components.ImportRefusalPage(refusal, uploadErrors))
 }
 
 // hintExportAsExcel is the hint for a file that isn't a MyClub report at all.
-const hintExportAsExcel = "Export the practice's participants from MyClub as .xlsx."
+const hintExportAsExcel = "Export the attendance report from MyClub as .xlsx."
 
 // withNoneInTeams returns refusal for a report where none of the attending
 // rows could be put in the teams, listing them in leftOut.
 func withNoneInTeams(refusal view.ImportRefusal, leftOut []view.SkippedPlayer) view.ImportRefusal {
 	refusal.Reasons = []view.RefusalReason{{
-		Text: "None of the attending players could be put in the teams.",
-		Hint: "Add missing players in Players before the next practice.",
+		Text: "None of the attending players are in Players.",
+		Hint: "Add them in Players, then upload the file again.",
 	}}
 	refusal.LeftOut = leftOut
 	return refusal
@@ -530,7 +520,7 @@ func withMissingColumns(refusal view.ImportRefusal, missingErr *file.MissingColu
 	refusal.MissingColumns = missingErr.Columns
 	if !headerFound {
 		refusal.Reasons = append(refusal.Reasons, view.RefusalReason{
-			Text: "Tiumo found none of the columns it needs.",
+			Text: "None of the columns Tiumo needs are in the file.",
 			Hint: "Export the report from MyClub in Finnish.",
 		})
 		return refusal
@@ -542,7 +532,7 @@ func withMissingColumns(refusal view.ImportRefusal, missingErr *file.MissingColu
 	columns := joinWithAnd(missingErr.Columns)
 	refusal.Reasons = append(refusal.Reasons, view.RefusalReason{
 		Text: fmt.Sprintf("The file has no %s %s.", columns, columnWord),
-		Hint: "Select these columns in MyClub's export dialog and export again.",
+		Hint: "Select these columns when you export from MyClub, then upload the file again.",
 	})
 	refusal.FoundColumns = missingErr.Found
 	return refusal
