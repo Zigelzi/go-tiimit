@@ -1,0 +1,29 @@
+package components
+
+// errorPanel is the banner for a failure where nothing happened: a red-tinted
+// header with an icon, the title and the description, then the children on
+// white (details, an action). role="alert" has screen readers announce it,
+// since it appears after the organizer acted. hx-history="false" keeps htmx
+// from saving the page, which may list player names, in the browser's storage.
+templ errorPanel(title, description string) {
+	<section role="alert" hx-history="false" class="mb-4 overflow-hidden rounded-xl border-[1.5px] border-error-600 bg-white">
+		<div class="flex items-start gap-2.5 bg-error-50 px-3.5 py-3">
+			<span aria-hidden="true" class="mt-px flex size-[22px] shrink-0 items-center justify-center rounded-full bg-error-600 text-sm leading-none font-bold text-white">!</span>
+			<div class="min-w-0 flex-1">
+				<p class="text-base leading-[1.3] font-bold">{ title }</p>
+				if description != "" {
+					<p class="mt-0.5 text-sm text-ink-800">{ description }</p>
+				}
+			</div>
+		</div>
+		{ children... }
+	</section>
+}
+
+// errorPanelAction is an error panel's one action: a link to the page where
+// the problem is fixed.
+templ errorPanelAction(url, label string) {
+	<div class="border-t border-sand-200 px-3.5 py-1">
+		<a href={ templ.SafeURL(url) } class="inline-flex min-h-10 items-center text-[15px] font-semibold text-pitch-700 underline underline-offset-3">{ label }</a>
+	</div>
+}

@@ -1,22 +1,52 @@
 package components
 
+import (
+	"strconv"
+
+	"github.com/Zigelzi/go-tiimit/cmd/web/view"
+)
+
 templ CreatePracticePage() {
 	@ContentPageLayout("Set up practice", "") {
 		<div>
 			<h2 class="pb-4 text-lg font-bold">Set up practice</h2>
-			// The import result replaces the form, so the same report can't be
-			// sent twice and set up a second practice.
 			<div id="practice-setup">
-				<form
-					hx-post="/practice"
-					hx-target="#practice-setup"
-					hx-encoding="multipart/form-data"
-				>
-					<label for="attendance-list" class="form-label">Select attendance file <span class="text-sm ">(.xlsx)</span></label>
-					<input class="btn btn-secondary block mb-4" type="file" name="attendance-list" id="attendance-list" accept=".xlsx"/>
-					<button type="submit" class="btn btn-primary">Send </button>
-				</form>
+				@PracticeSetupForm(view.PracticeSetup{})
 			</div>
 		</div>
 	}
+}
+
+// PracticeSetupForm is the form for uploading an attendance report. After an
+// import that set up no practice, it first says why: the practice that
+// already exists for the date, or each left-out row with its reason. An
+// import that sets up a practice replaces the whole page instead.
+templ PracticeSetupForm(setup view.PracticeSetup) {
+	if setup.ExistingPracticeURL != "" {
+		@errorPanel("No practice was set up", "A practice for this date already exists.") {
+			@errorPanelAction(setup.ExistingPracticeURL, "Open practice")
+		}
+	}
+	if len(setup.LeftOut) > 0 {
+		@errorPanel("No practice was set up", "None of the attending players could be put in the teams.") {
+			<div class="px-3.5 pt-0.5 pb-1.5">
+				<p class="pt-2 pb-0.5 font-mono text-[10px] uppercase tracking-[0.09em] text-sand-800">Left out · { strconv.Itoa(len(setup.LeftOut)) }</p>
+				<ul>
+					for _, skipped := range setup.LeftOut {
+						@leftOutRow(skipped)
+					}
+				</ul>
+			</div>
+			@errorPanelAction("/players", "Go to Players")
+		}
+	}
+	<form
+		hx-post="/practice"
+		hx-target="#practice-setup"
+		hx-encoding="multipart/form-data"
+	>
+		<label for="attendance-list" class="form-label">Select attendance file <span class="text-sm ">(.xlsx)</span></label>
+		<input class="btn btn-secondary block mb-4" type="file" name="attendance-list" id="attendance-list" accept=".xlsx"/>
+		<button type="submit" class="btn btn-primary">Send </button>
+	</form>
 }

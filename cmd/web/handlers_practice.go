@@ -1,13 +1,16 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
 	"log"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Zigelzi/go-tiimit/cmd/web/components"
 	"github.com/Zigelzi/go-tiimit/cmd/web/view"
@@ -61,6 +64,26 @@ func (cfg *webConfig) handleCreatePractice(w http.ResponseWriter, r *http.Reques
 	}
 	defer formFile.Close()
 
+	// The date is checked before the report is read, so a refused import
+	// shows nothing about the report's rows.
+	practiceDate, err := file.ParseDate(header.Filename)
+	if err != nil {
+		log.Printf("failed to parse date from the file name [%s]: %v", header.Filename, err)
+		renderError(w, r, "File name needs to have date in yyyy-mm-dd format. Check the file name and try again.")
+		return
+	}
+	existingID, err := cfg.queries.GetPracticeIDByDay(r.Context(), practiceDate.Format(time.DateOnly))
+	if err == nil {
+		log.Printf("refused a second practice on [%s], practice [%d] exists", practiceDate.Format(time.DateOnly), existingID)
+		renderOK(w, r, components.PracticeSetupForm(view.PracticeSetup{ExistingPracticeURL: fmt.Sprintf("/practices/%d", existingID)}))
+		return
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		log.Printf("failed to look for a practice on [%s]: %v", practiceDate.Format(time.DateOnly), err)
+		renderError(w, r, "Couldn't set up new practice right now. Try again later.")
+		return
+	}
+
 	attendanceRows, skippedRows, err := file.ImportAttendancePlayerRowsFromReader(formFile)
 	// Logs carry row numbers and MyClub IDs only: player names are personal data.
 	for _, skipped := range skippedRows {
@@ -70,6 +93,11 @@ func (cfg *webConfig) handleCreatePractice(w http.ResponseWriter, r *http.Reques
 			myClubID = skipped.MyClubID
 		}
 		log.Printf("skipped attendance row %d with MyClub ID [%s]: %s", skipped.Row, myClubID, skipped.Reason)
+	}
+	if errors.Is(err, file.ErrNoPlayers) && slices.ContainsFunc(skippedRows, file.SkippedRow.Attending) {
+		log.Printf("none of the attending rows could be read")
+		renderOK(w, r, components.PracticeSetupForm(view.PracticeSetup{LeftOut: importSummaryView(0, 0, skippedRows, nil).LeftOut}))
+		return
 	}
 	if err != nil {
 		log.Printf("failed to parse the attendance rows in handler: %v", err)
@@ -84,15 +112,20 @@ func (cfg *webConfig) handleCreatePractice(w http.ResponseWriter, r *http.Reques
 		renderError(w, r, "Couldn't get the confirmed players from the file to set up a new practice right now. Check that the file is formatted correctly and try again.")
 		return
 	}
+	confirmedRows = file.RemoveDuplicates(confirmedRows)
 
 	dbConfirmedPlayers := []db.Player{}
+	notInRoster := []file.PlayerRow{}
 	for _, row := range confirmedRows {
 		confirmedDbPlayer, err := cfg.queries.GetPlayerByMyclubID(r.Context(), int64(row.PlayerRow.MyclubID))
 		if err != nil && errors.Is(err, sql.ErrNoRows) == false {
-			log.Printf("faile to get confirmed player with myclub_id [%d]: %v", row.PlayerRow.MyclubID, err)
-			continue
+			// Skipping the row would leave the player out without saying so.
+			log.Printf("failed to get confirmed player with myclub_id [%d]: %v", row.PlayerRow.MyclubID, err)
+			renderError(w, r, "Couldn't set up new practice right now. Try again later.")
+			return
 		} else if errors.Is(err, sql.ErrNoRows) {
 			log.Printf("tried to add player that doesn't exist with myclub_id [%d]", row.PlayerRow.MyclubID)
+			notInRoster = append(notInRoster, row.PlayerRow)
 			continue
 		}
 		dbConfirmedPlayers = append(dbConfirmedPlayers, confirmedDbPlayer)
@@ -132,19 +165,18 @@ func (cfg *webConfig) handleCreatePractice(w http.ResponseWriter, r *http.Reques
 
 	*/
 
+	if len(confirmedPlayers) == 0 {
+		log.Printf("none of the %d attending rows matched a player in the roster", len(confirmedRows))
+		renderOK(w, r, components.PracticeSetupForm(view.PracticeSetup{LeftOut: importSummaryView(0, len(confirmedRows), skippedRows, notInRoster).LeftOut}))
+		return
+	}
+
 	goalies, fieldPlayers := player.GetPreferences(confirmedPlayers)
 	team1, team2, err := practice.Distribute(fieldPlayers, goalies)
 
 	if err != nil {
 		log.Printf("unable to distribute the players in handler. (team 1: %d players, team 2: %d players): %v", len(team1), len(team2), err)
 		renderError(w, r, "Couldn't distribute players to the practice right now. Try again later.")
-		return
-	}
-
-	practiceDate, err := file.ParseDate(header.Filename)
-	if err != nil {
-		log.Printf("failed to parse date from the file name [%s]: %v", header.Filename, err)
-		renderError(w, r, "File name needs to have date in yyyy-mm-dd format. Check the file name and try again.")
 		return
 	}
 
@@ -203,12 +235,22 @@ func (cfg *webConfig) handleCreatePractice(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	// REPO END
-	practiceURL := fmt.Sprintf("/practices/%d", dbPracticeId)
-	if len(skippedRows) > 0 {
-		renderOK(w, r, components.ImportResult(importResultView(practiceURL, skippedRows)))
+	practiceView, err := cfg.practicePageView(r.Context(), dbPracticeId)
+	if err != nil {
+		log.Printf("failed to show the new practice [%d]: %v", dbPracticeId, err)
+		renderError(w, r, "The practice is set up, but couldn't be shown. Open it from Home.")
 		return
 	}
-	w.Header().Add("HX-Redirect", practiceURL)
+	summary := importSummaryView(len(team1)+len(team2), len(confirmedRows), skippedRows, notInRoster)
+	practiceView.ImportSummary = &summary
+
+	// The reply replaces the whole page and puts the practice's address in the
+	// address bar, so a reload loads the practice instead of sending the file
+	// again, and the summary shows only on this reply.
+	w.Header().Set("HX-Retarget", "body")
+	w.Header().Set("HX-Reswap", "innerHTML")
+	w.Header().Set("HX-Push-Url", fmt.Sprintf("/practices/%d", dbPracticeId))
+	components.PracticePage(practiceView).Render(r.Context(), w)
 }
 
 func (cfg *webConfig) handleViewPracticePage(w http.ResponseWriter, r *http.Request) {
@@ -220,26 +262,31 @@ func (cfg *webConfig) handleViewPracticePage(w http.ResponseWriter, r *http.Requ
 		log.Printf("unable to parse practice id from path: %v", err)
 		return
 	}
-	dbPracticeRows, err := cfg.queries.GetPracticeWithPlayers(r.Context(), int64(practiceId))
+	practiceView, err := cfg.practicePageView(r.Context(), int64(practiceId))
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			w.WriteHeader(http.StatusNotFound)
-			return
-		}
-		w.WriteHeader(http.StatusInternalServerError)
-		log.Printf("failed to get practice from database: %v", err)
-		return
-	}
-	currentPractice, err := practice.FromDBWithPlayers(dbPracticeRows)
-	if err != nil {
-		if errors.Is(err, practice.ErrNoPracticeRows) {
+		if errors.Is(err, sql.ErrNoRows) || errors.Is(err, practice.ErrNoPracticeRows) {
 			w.WriteHeader(http.StatusNotFound)
 			log.Printf("user tried to view practice with ID [%d] which doesn't exist", practiceId)
 			return
 		}
 		w.WriteHeader(http.StatusInternalServerError)
-		log.Printf("failed to convert the practice players: %v", err)
+		log.Printf("failed to get practice [%d]: %v", practiceId, err)
 		return
+	}
+	components.PracticePage(practiceView).Render(r.Context(), w)
+}
+
+// practicePageView returns the practice with practiceID as its page shows it,
+// each team sorted by score. A practice that doesn't exist returns
+// sql.ErrNoRows or practice.ErrNoPracticeRows.
+func (cfg *webConfig) practicePageView(ctx context.Context, practiceID int64) (view.Practice, error) {
+	dbPracticeRows, err := cfg.queries.GetPracticeWithPlayers(ctx, practiceID)
+	if err != nil {
+		return view.Practice{}, fmt.Errorf("getting the practice: %w", err)
+	}
+	currentPractice, err := practice.FromDBWithPlayers(dbPracticeRows)
+	if err != nil {
+		return view.Practice{}, fmt.Errorf("converting the practice players: %w", err)
 	}
 	practice.SortByScore(currentPractice.TeamOnePlayers)
 	practice.SortByScore(currentPractice.TeamTwoPlayers)
@@ -254,9 +301,7 @@ func (cfg *webConfig) handleViewPracticePage(w http.ResponseWriter, r *http.Requ
 
 	practiceView.Teams[0].GeneratePlayerURLs(currentPractice.ID)
 	practiceView.Teams[1].GeneratePlayerURLs(currentPractice.ID)
-
-	component := components.PracticePage(practiceView)
-	component.Render(r.Context(), w)
+	return practiceView, nil
 }
 
 func (cfg *webConfig) handleMovePlayer(w http.ResponseWriter, r *http.Request) {
@@ -433,25 +478,45 @@ func joinWithAnd(items []string) string {
 	return strings.Join(items[:len(items)-1], ", ") + " and " + items[len(items)-1]
 }
 
-// importResultView lists the skipped rows for the organizer, with the reason
-// for each in words.
-func importResultView(practiceURL string, skippedRows []file.SkippedRow) view.ImportResult {
-	result := view.ImportResult{PracticeURL: practiceURL}
-	for _, skipped := range skippedRows {
-		label := skipped.Name
-		if label == "" {
-			label = fmt.Sprintf("Row %d", skipped.Row)
+// importSummaryView returns the summary shown on a new practice. placed is the
+// players put in the teams, readable the attending rows that could be read
+// (notInRoster among them), and skipped the rows that couldn't be read; a
+// skipped row counts as attending only when it says the person is coming.
+func importSummaryView(placed, readable int, skipped []file.SkippedRow, notInRoster []file.PlayerRow) view.ImportSummary {
+	summary := view.ImportSummary{Placed: placed, Attending: readable}
+	for _, row := range skipped {
+		if row.Attending() {
+			summary.Attending++
 		}
+		label := row.Name
+		if label == "" {
+			label = fmt.Sprintf("Row %d", row.Row)
+		}
+		myClubID := ""
+		if isNumeric(row.MyClubID) {
+			myClubID = row.MyClubID
+		}
+		where := fmt.Sprintf("Row %d in the file", row.Row)
 		var reason string
-		switch skipped.Reason {
+		switch row.Reason {
 		case file.SkipMissingMemberNumber:
 			reason = "No MyClub ID (" + file.ColumnMyClubID + ") in the report."
 		case file.SkipInvalidMemberNumber:
-			reason = fmt.Sprintf("The MyClub ID (%s) %q is not a number.", file.ColumnMyClubID, skipped.MyClubID)
+			reason = fmt.Sprintf("The MyClub ID (%s) %q is not a number.", file.ColumnMyClubID, row.MyClubID)
 		default:
 			reason = "The attendance answer (" + file.ColumnAttendance + ") wasn't recognised."
+			if myClubID != "" {
+				where = ""
+			}
 		}
-		result.Skipped = append(result.Skipped, view.SkippedPlayer{Label: label, Reason: reason})
+		summary.LeftOut = append(summary.LeftOut, view.SkippedPlayer{Label: label, MyClubID: myClubID, Reason: reason, Where: where})
 	}
-	return result
+	for _, row := range notInRoster {
+		label := row.Name
+		if label == "" {
+			label = "No name in the report"
+		}
+		summary.LeftOut = append(summary.LeftOut, view.SkippedPlayer{Label: label, MyClubID: strconv.Itoa(row.MyclubID), Reason: "Not in your roster."})
+	}
+	return summary
 }

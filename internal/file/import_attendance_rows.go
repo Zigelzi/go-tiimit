@@ -61,6 +61,12 @@ type SkippedRow struct {
 	Reason   SkipReason
 }
 
+// Attending reports whether the row says the person is coming. A row skipped
+// for an unrecognised attendance answer can't say, so it reports false.
+func (r SkippedRow) Attending() bool {
+	return r.Reason != SkipUnknownAttendance
+}
+
 // MissingColumnsError is returned when a report lacks required columns.
 // Columns lists them in the order of RequiredColumns.
 type MissingColumnsError struct {

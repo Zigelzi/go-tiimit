@@ -71,6 +71,10 @@
   --color-flag-500: #d9862f; /* unmatched rows, ball-handling bar */
   --color-flag-700: #c1512c; /* delta too high */
 
+  /* error: a failure where nothing happened (the error banner) */
+  --color-error-50: oklch(0.965 0.022 28); /* banner header tint */
+  --color-error-600: oklch(0.52 0.19 28); /* banner border and icon */
+
   /* vest colours — team identity, match the real bibs */
   --color-vest-bibs: #109946;
   --color-vest-shirts: #16181a;

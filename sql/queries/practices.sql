@@ -99,3 +99,16 @@ FROM
 WHERE
     pp.practice_id = ?
     AND pp.team_number = ?;
+-- name: GetPracticeIDByDay :one
+-- Dates are stored as text that starts with yyyy-mm-dd, followed by a time
+-- and zone SQLite's date() can't read, so the day is compared as text.
+SELECT
+    id
+FROM
+    practices
+WHERE
+    substr(date, 1, 10) = CAST(sqlc.arg(day) AS TEXT)
+ORDER BY
+    id
+LIMIT
+    1;

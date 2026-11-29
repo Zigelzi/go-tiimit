@@ -23,7 +23,8 @@ A member of the club who can be put on a team. Table `players`.
 
 One session on one date, split into two teams. Table `practices`; who plays where is `practice_players`.
 
-- A practice is created from an attendance report, dated from the report's file name. Rows marked "attends" whose MyClub ID matches a player become the practice's players. "No answer" and "doesn't attend" rows are ignored, and an "attends" row with no matching player is skipped and only logged (I3).
+- A practice is created from an attendance report, dated from the report's file name. There is at most one practice per date: a report for a date that already has one creates nothing (milestone 05). The check is in the code, not the database, and compares the stored date's first 10 characters, since dates are stored as text such as `2026-11-30 00:00:00 +0000 UTC`.
+- Rows marked "attends" whose MyClub ID matches a player become the practice's players; a player listed twice is added once. "No answer" and "doesn't attend" rows are ignored. An "attends" row with no matching player, or one that can't be read, is left out and listed to the organizer right after the import; the list is not stored.
 - The player list is fixed once the practice is created: players can move between teams but none can be added or removed (I4, I5).
 - **Team**: each practice player is on team 1 or 2. Exactly two teams is assumed throughout, including the database check.
 - **Vest**: whether the coach has handed this player a vest at this practice.

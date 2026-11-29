@@ -9,10 +9,13 @@ import (
 	"github.com/Zigelzi/go-tiimit/internal/practice"
 )
 
+// Practice is a practice's page. ImportSummary is set only on the reply to
+// the import that created it.
 type Practice struct {
-	ID    int64
-	Date  time.Time
-	Teams []Team
+	ID            int64
+	Date          time.Time
+	Teams         []Team
+	ImportSummary *ImportSummary
 }
 
 func (p Practice) TotalPlayers() int {
@@ -176,24 +179,56 @@ func (epr EditPlayerRow) HasError(field string) bool {
 	return ok
 }
 
-// ImportResult is what the organizer sees after an import that set up a
-// practice but left some players out.
-type ImportResult struct {
-	PracticeURL string
-	Skipped     []SkippedPlayer
+// PracticeSetup is what the set-up form shows above itself after an import
+// that set up no practice: the rows left out when nobody could be put in the
+// teams, or the address of the practice that already exists for the date.
+type PracticeSetup struct {
+	LeftOut             []SkippedPlayer
+	ExistingPracticeURL string
 }
 
-// Summary returns the sentence above the list of left-out players.
-func (ir ImportResult) Summary() string {
-	if len(ir.Skipped) == 1 {
-		return "The practice is set up, but 1 player was left out:"
+// ImportSummary is what the organizer sees on top of a practice right after
+// importing its attendance report. Placed is the players put in the teams and
+// Attending the attending rows in the report; LeftOut can also list rows that
+// aren't counted as attending, such as an unrecognised answer.
+type ImportSummary struct {
+	Placed    int
+	Attending int
+	LeftOut   []SkippedPlayer
+}
+
+// CountLine returns how many attending players are in the teams, such as
+// "All 4 players in the teams" or "3/4 attending players in the teams".
+func (s ImportSummary) CountLine() string {
+	if s.Placed == 1 && s.Attending == 1 {
+		return "1 player in the teams"
 	}
-	return fmt.Sprintf("The practice is set up, but %d players were left out:", len(ir.Skipped))
+	if s.Placed == s.Attending {
+		return fmt.Sprintf("All %d players in the teams", s.Attending)
+	}
+	return fmt.Sprintf("%d/%d attending players in the teams", s.Placed, s.Attending)
 }
 
-// SkippedPlayer is one player row the import left out. Label is the player's
-// name, or the row number when the name is empty.
+// LeftOutLine returns how many players were left out, or an empty string
+// when none were.
+func (s ImportSummary) LeftOutLine() string {
+	switch len(s.LeftOut) {
+	case 0:
+		return ""
+	case 1:
+		return "1 player left out"
+	default:
+		return fmt.Sprintf("%d players left out", len(s.LeftOut))
+	}
+}
+
+// SkippedPlayer is one row the import left out. Label is the player's name,
+// or the row number when the name is empty. MyClubID is shown after the name
+// when the row's ID is a number. Where is the row number in the file, set
+// only when the ID itself is the problem.
 type SkippedPlayer struct {
-	Label  string
-	Reason string
+	Label    string
+	MyClubID string
+	Reason   string
+	Where    string
 }

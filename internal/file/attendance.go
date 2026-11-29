@@ -39,3 +39,19 @@ func GetAttendanceRowsByStatus(rows []AttendancePlayerRow, desired AttendanceSta
 	}
 	return filteredRows, nil
 }
+
+// RemoveDuplicates returns rows without the rows whose MyClub ID appeared in
+// an earlier row, keeping the order. A player listed twice would otherwise be
+// put in the practice twice.
+func RemoveDuplicates(rows []AttendancePlayerRow) []AttendancePlayerRow {
+	seen := map[int]bool{}
+	unique := []AttendancePlayerRow{}
+	for _, row := range rows {
+		if seen[row.PlayerRow.MyclubID] {
+			continue
+		}
+		seen[row.PlayerRow.MyclubID] = true
+		unique = append(unique, row)
+	}
+	return unique
+}

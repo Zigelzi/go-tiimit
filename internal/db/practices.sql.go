@@ -93,6 +93,28 @@ func (q *Queries) GetNewestPractices(ctx context.Context, limit int64) ([]GetNew
 	return items, nil
 }
 
+const getPracticeIDByDay = `-- name: GetPracticeIDByDay :one
+SELECT
+    id
+FROM
+    practices
+WHERE
+    substr(date, 1, 10) = CAST(?1 AS TEXT)
+ORDER BY
+    id
+LIMIT
+    1
+`
+
+// Dates are stored as text that starts with yyyy-mm-dd, followed by a time
+// and zone SQLite's date() can't read, so the day is compared as text.
+func (q *Queries) GetPracticeIDByDay(ctx context.Context, day string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, getPracticeIDByDay, day)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const getPracticePlayer = `-- name: GetPracticePlayer :one
 SELECT
     pp.practice_id,

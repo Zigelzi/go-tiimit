@@ -6,7 +6,7 @@ templ HomeLayout(title string) {
 	@Base(title) {
 		@SiteHeader()
 		<main class="flex-1">
-			@ErrorBanner("")
+			@errorBannerSlot()
 			<div class="mx-auto max-w-3xl px-gutter">
 				{ children... }
 			</div>
@@ -32,7 +32,7 @@ templ ContentPageLayout(title, hint string) {
 	@Base(title) {
 		@BackHeader("Home", "/")
 		<main class="flex-1">
-			@ErrorBanner("")
+			@errorBannerSlot()
 			<div class="mx-auto max-w-3xl px-gutter">
 				{ children... }
 			</div>

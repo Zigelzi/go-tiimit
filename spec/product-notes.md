@@ -17,14 +17,19 @@ Numbers are stable: a done or dropped idea keeps its number and is marked, never
 
 ### Setting up the practice
 
-- **I3** Show the attendees who couldn't be distributed (for example, not in the club's roster).
+- **I3** ~~Show the attendees who couldn't be distributed (for example, not in the club's roster).~~ Done in milestone 05: the import summary on the new practice lists them with the reason.
 - **I5** Create and distribute a guest or tryout player.
 - **I6** Notify the other coaches by email about a new practice.
 - **I7** Moving a player updates both teams without a page reload and keeps the coach on the tab they were looking at; both teams' scores, player counts and vest counts are right after the move. *(legacy/practices.md, slice 4, not built)*
 - **I8** Feedback when a player moves to the other, hidden tab: ship without it and see, highlight the other tab, or show who moved where. *(legacy/practices.md, open decision; recommendation there: ship without)*
 - **I9** Show the score difference between the teams.
 - **I10** Re-roll the distribution from the practice page.
-- **I25** A review step after importing the attendance report: before the practice is created, the organizer sees who was imported and which rows failed, and can act on them. Milestone 01 only lists skipped players after the import (01/R8). Overlaps I3.
+- **I25** A review step after importing the attendance report: before the practice is created, the organizer sees who was imported and which rows failed, and can act on them. Milestone 01 only lists skipped players after the import (01/R8). Overlaps I3. Partly done in milestone 05: the organizer sees who was left out and why, but right after the practice is created (direction B), not before. Acting on the rows from there (adding a player to the roster or to tonight's practice, I4) is not built.
+- **I35** Count the "no answer" people in the import summary, so the organizer sees who might still turn up. Milestone 05 counts attending rows only (05 kickoff Q4).
+- **I36** Review or pick the practice date when setting up, instead of taking it only from the file name (05 kickoff Q5).
+- **I37** A loading state while the attendance report uploads. Deferred: the import is quick enough that the organizer wouldn't see it (05 kickoff E6).
+- **I39** One banner component for every page, from the design project's "Error banner" page: error, warning and success tones; up to 3 rows then "Show all N"; chips for missing columns; a retry button; × only where the page is useful without the fix; one banner at a time; the page scrolls to an error. Milestone 05 took only the error tone's look for the two set-up errors (`errorPanel` in `cmd/web/components/error_panel.templ`). The import summary (warning and success) and the red top-of-page error banner are not on it yet. The design's copy also differs: the date in the text ("A practice on Monday 30 November already exists.") and "Open that practice".
+- **I38** Planned as milestone 06, after 05: set up from Home with export guidance (Option B, frames B1, B5 and B6 of the design project's "Setup flow options" page). The Home card opens the file picker and uploads on pick, and the separate upload page goes away. A "What should the file include?" link opens a sheet with the three columns. A file that can't be used gets a screen listing the columns found and the ones missing, with "Choose another file". Edge cases to cover there: an English export or any file with no recognisable header row (there are no "columns found" to list), a file that isn't an .xlsx, and a file name without a date.
 
 ### Running the practice
 

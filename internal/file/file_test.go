@@ -169,7 +169,7 @@ func TestParseAttendanceSheet(t *testing.T) {
 				[]string{"", "Testi Pelaaja", "Mies", "Osallistuu"},
 				[]string{"9002", "Keksitty Nimi", "Nainen", "Ehkä"},
 			),
-			wantErr:     ErrNoPlayers,
+			wantErr: ErrNoPlayers,
 			wantSkipped: []SkippedRow{
 				{Row: 5, MyClubID: "", Name: "Testi Pelaaja", Reason: SkipMissingMemberNumber},
 				{Row: 6, MyClubID: "9002", Name: "Keksitty Nimi", Reason: SkipUnknownAttendance},
@@ -480,6 +480,30 @@ func TestPlayerAttendanceFiltering(t *testing.T) {
 			}
 			if reflect.DeepEqual(actualAttendanceRows, testCase.expectedAttendanceRows) == false {
 				t.Errorf("returned attendance player rows don't match: got [%v] want [%v]", actualAttendanceRows, testCase.expectedAttendanceRows)
+			}
+		})
+	}
+}
+
+func TestRemoveDuplicates(t *testing.T) {
+	first := AttendancePlayerRow{PlayerRow: PlayerRow{MyclubID: 1111, Name: "Matti Meikäläinen"}, Attendance: AttendanceIn}
+	second := AttendancePlayerRow{PlayerRow: PlayerRow{MyclubID: 2222, Name: "Kaija Kaarela"}, Attendance: AttendanceIn}
+	again := AttendancePlayerRow{PlayerRow: PlayerRow{MyclubID: 1111, Name: "Matti M."}, Attendance: AttendanceIn}
+
+	tests := []struct {
+		name string
+		rows []AttendancePlayerRow
+		want []AttendancePlayerRow
+	}{
+		{name: "no rows", rows: nil, want: []AttendancePlayerRow{}},
+		{name: "no duplicates keeps every row in order", rows: []AttendancePlayerRow{first, second}, want: []AttendancePlayerRow{first, second}},
+		{name: "a repeated MyClub ID keeps the first row", rows: []AttendancePlayerRow{first, second, again}, want: []AttendancePlayerRow{first, second}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := RemoveDuplicates(tt.rows)
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("got %v, want %v", got, tt.want)
 			}
 		})
 	}

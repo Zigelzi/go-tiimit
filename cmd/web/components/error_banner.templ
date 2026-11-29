@@ -1,5 +1,12 @@
 package components
 
+// errorBannerSlot is the empty place on a page where ErrorBanner lands. It is
+// not an out-of-band swap itself, so a whole page sent to an htmx request
+// keeps it instead of handing it to the page being replaced.
+templ errorBannerSlot() {
+	<div id="app-error" class="mx-auto max-w-3xl px-gutter text-center"></div>
+}
+
 templ ErrorBanner(msg string) {
 	<div id="app-error" hx-swap-oob="true" class="mx-auto max-w-3xl px-gutter text-center">
 		if msg != "" {
