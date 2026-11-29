@@ -4,19 +4,28 @@ import "github.com/Zigelzi/go-tiimit/internal/auth"
 import "strconv"
 import "time"
 import "github.com/Zigelzi/go-tiimit/cmd/web/view"
+import "github.com/Zigelzi/go-tiimit/internal/file"
 
 templ IndexPage(practiceSummaries []view.PracticeSummary, clubPlayerCount, userCount int) {
 	@HomeLayout("Home") {
-		<div class="min-h-[70vh] flex justify-center flex-col">
+		// Not saved in htmx's history: Back after an upload loads Home again,
+		// with the new practice, instead of the copy from before it.
+		<div class="min-h-[70vh] flex justify-center flex-col" hx-history="false">
 			{{ user := auth.GetUserInfo(ctx) }}
 			if user.IsLoggedIn {
 				<p class="text-sand-800 font-mono uppercase text-sm mb-2 mt-4">{ time.Now().Format("Monday _2 January") }</p>
 				<div>
-					<a href="/practices/new" class="bg-pitch-500 hover:bg-pitch-800 rounded-xl p-5.5 block transition border border-sand-300">
-						<p class="font-mono text-sand-200 text-xs uppercase">Upload attendance</p>
-						<p class="text-white text-2xl font-bold">Set up teams</p>
-						<p class="text-sand-200 text-sm">{ "for the next practice" }</p>
-					</a>
+					@attendanceUpload() {
+						<span class="bg-pitch-500 hover:bg-pitch-800 rounded-xl p-5.5 block transition border border-sand-300">
+							<span class="block font-mono text-sand-200 text-xs uppercase">Upload attendance</span>
+							<span class="block text-white text-2xl font-bold">Set up teams</span>
+							<span class="block text-sand-200 text-sm">Pick the MyClub file and the teams are made right away.</span>
+						</span>
+					}
+					<div class="text-right">
+						<button type="button" data-sheet-open="attendance-help" class="min-h-10 text-sm font-semibold text-pitch-700 underline underline-offset-3">What should the file include?</button>
+					</div>
+					@attendanceHelp()
 					if len(practiceSummaries) > 0 && practiceSummaries[0].IsUpcoming() {
 						<a
 							href={ "/practices/" + strconv.Itoa(int(practiceSummaries[0].ID)) }
@@ -28,14 +37,10 @@ templ IndexPage(practiceSummaries []view.PracticeSummary, clubPlayerCount, userC
 							<p class="text-pitch-700 hover:text-pitch-900 font-semibold">View practice</p>
 						</a>
 					} else {
-						<a
-							href="/practices/new"
-							class="mt-4 bg-white rounded-xl p-5.5 block transition border border-sand-300 hover:border-sand-800"
-						>
+						<div class="mt-4 bg-white rounded-xl p-5.5 border border-sand-300">
 							<p class="font-mono text-sand-700 text-xs uppercase">Next practice</p>
 							<p class="text-xl font-semibold">No upcoming practice</p>
-							<p class="text-pitch-700 hover:text-pitch-900 font-semibold">Set up teams</p>
-						</a>
+						</div>
 					}
 				</div>
 				<div>
@@ -101,4 +106,42 @@ templ IndexPage(practiceSummaries []view.PracticeSummary, clubPlayerCount, userC
 			}
 		</div>
 	}
+}
+
+// attendanceHelp is the sheet saying which file to export from MyClub and
+// which columns it needs. A tap on "What should the file include?" opens it
+// (static/sheet.js).
+templ attendanceHelp() {
+	<dialog
+		id="attendance-help"
+		data-sheet
+		aria-labelledby="attendance-help-title"
+		class="mx-auto mt-auto mb-0 w-full max-w-3xl rounded-t-2xl bg-white p-0 text-ink-900 backdrop:bg-ink-900/40"
+	>
+		<div class="px-gutter pt-3 pb-8">
+			<div class="flex items-center justify-between">
+				<h3 id="attendance-help-title" class="text-lg font-bold">The attendance file</h3>
+				<form method="dialog">
+					<button aria-label="Close" class="size-10 text-2xl leading-none text-sand-800">×</button>
+				</form>
+			</div>
+			<p class="text-sm">The practice event's participant export from MyClub, as <b>.xlsx</b>. Select these three columns in the export dialog:</p>
+			<p class="mt-4 font-mono text-[10px] uppercase tracking-[0.09em] text-sand-800">Required columns</p>
+			<dl class="mt-1 divide-y divide-sand-200 rounded-xl border border-sand-300">
+				@helpColumn(file.ColumnMyClubID, "Matches each row to a player in your roster. Must be a number.")
+				@helpColumn(file.ColumnName, "Names the rows that get left out.")
+				@helpColumn(file.ColumnAttendance, "Who's coming.")
+			</dl>
+			<p class="mt-4 text-sm text-sand-800">Column order and any extra columns don't matter.</p>
+		</div>
+	</dialog>
+}
+
+// helpColumn is one required column in the attendance help: its name as in
+// MyClub, and what Tiumo uses it for.
+templ helpColumn(name, use string) {
+	<div class="px-3 py-2">
+		<dt class="font-mono text-sm font-semibold">{ name }</dt>
+		<dd class="text-sm text-sand-800">{ use }</dd>
+	</div>
 }

@@ -1,0 +1,81 @@
+package components
+
+import (
+	"strconv"
+
+	"github.com/Zigelzi/go-tiimit/cmd/web/view"
+)
+
+// ImportRefusalPage is the page saying an attendance file can't be used: why,
+// what to do about it, and the way on. It carries hx-history="false" so htmx
+// doesn't save it in the browser's storage, since it can list names of
+// people outside the roster.
+templ ImportRefusalPage(refusal view.ImportRefusal) {
+	@ContentPageLayout("This file can't be used", "") {
+		<section hx-history="false" class="py-4">
+			<h2 class="text-2xl font-bold">This file can't be used</h2>
+			<p class="mt-1">No teams were made.</p>
+			for _, reason := range refusal.Reasons {
+				<p class="mt-1">{ reason.Text }</p>
+			}
+			if refusal.FileName != "" || refusal.RowsLine() != "" {
+				<div class="mt-4 rounded-lg border border-sand-300 bg-white px-3 py-2">
+					if refusal.FileName != "" {
+						<p class="font-mono text-sm break-all">{ refusal.FileName }</p>
+					}
+					if refusal.RowsLine() != "" {
+						<p class="text-sm text-sand-800">{ refusal.RowsLine() }</p>
+					}
+				</div>
+			}
+			if len(refusal.FoundColumns) > 0 {
+				@columnList("Columns in this file", refusal.FoundColumns, false)
+			}
+			if len(refusal.MissingColumns) > 0 {
+				@columnList("Missing", refusal.MissingColumns, true)
+			}
+			if len(refusal.LeftOut) > 0 {
+				<div class="mt-4 rounded-xl border border-sand-300 bg-white px-3.5 pt-0.5 pb-1.5">
+					<p class="pt-2 pb-0.5 font-mono text-[10px] uppercase tracking-[0.09em] text-sand-800">Left out · { strconv.Itoa(len(refusal.LeftOut)) }</p>
+					<ul>
+						for _, skipped := range refusal.LeftOut {
+							@leftOutRow(skipped)
+						}
+					</ul>
+				</div>
+			}
+			for _, reason := range refusal.Reasons {
+				if reason.Hint != "" {
+					<p class="mt-4 text-sm text-sand-800">{ reason.Hint }</p>
+				}
+			}
+			<div class="mt-6 flex flex-col gap-3">
+				if refusal.ExistingPracticeURL != "" {
+					<a href={ templ.SafeURL(refusal.ExistingPracticeURL) } class="btn btn-primary block text-center">Open practice</a>
+				} else {
+					if len(refusal.LeftOut) > 0 {
+						<a href="/players" class="btn btn-secondary block text-center">Go to Players</a>
+					}
+					@attendanceUpload() {
+						<span class="btn btn-primary block text-center">Choose another file</span>
+					}
+				}
+			</div>
+		</section>
+	}
+}
+
+// columnList is a labelled list of a file's column names, as chips; missing
+// ones are marked in the error colour.
+templ columnList(label string, columns []string, missing bool) {
+	<p class="mt-4 font-mono text-[10px] uppercase tracking-[0.09em] text-sand-800">{ label }</p>
+	<ul class="mt-1 flex flex-wrap gap-1.5">
+		for _, column := range columns {
+			if missing {
+				<li class="rounded-md border border-error-600 bg-error-50 px-2 py-0.5 font-mono text-sm">{ column }</li>
+			} else {
+				<li class="rounded-md border border-sand-300 bg-white px-2 py-0.5 font-mono text-sm">{ column }</li>
+			}
+		}
+	</ul>
+}

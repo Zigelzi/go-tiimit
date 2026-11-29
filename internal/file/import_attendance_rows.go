@@ -30,6 +30,19 @@ func RequiredColumns() []string {
 // read, such as when nobody is attending or every attending row was skipped.
 var ErrNoPlayers = errors.New("the report has no readable player rows")
 
+// ErrNotExcel is returned when a file can't be opened as an Excel workbook.
+var ErrNotExcel = errors.New("the file is not an Excel workbook")
+
+// Report is what an attendance report holds: its readable rows, the rows
+// skipped as unreadable, whether a header row was recognised, and how many
+// non-empty rows are below it.
+type Report struct {
+	Rows        []AttendancePlayerRow
+	Skipped     []SkippedRow
+	HeaderFound bool
+	RowCount    int
+}
+
 // SkipReason says why a player row was skipped.
 type SkipReason int
 
@@ -68,37 +81,46 @@ func (r SkippedRow) Attending() bool {
 }
 
 // MissingColumnsError is returned when a report lacks required columns.
-// Columns lists them in the order of RequiredColumns.
+// Columns lists them in the order of RequiredColumns. Found lists the header
+// row's non-empty cells in order, and is empty when no row was recognised as
+// the header.
 type MissingColumnsError struct {
 	Columns []string
+	Found   []string
 }
 
+// Error names only the missing columns, since the error is logged and the
+// file's other cells may hold personal data.
 func (e *MissingColumnsError) Error() string {
 	return fmt.Sprintf("the report is missing the columns %s", strings.Join(e.Columns, ", "))
 }
 
-// ImportAttendancePlayerRowsFromReader reads the attendance rows from an
-// Excel file, and returns the rows it skipped alongside them.
-func ImportAttendancePlayerRowsFromReader(reader io.Reader) ([]AttendancePlayerRow, []SkippedRow, error) {
-	excelFile, err := excelize.OpenReader(reader)
+// ImportAttendanceReport reads an attendance report from an Excel file, or
+// returns ErrNotExcel when the file can't be opened as one. An .xlsx file is
+// a zip, so the unzipped size is limited too: a small file could otherwise
+// unzip into gigabytes. A MyClub report unzips to well under a megabyte.
+func ImportAttendanceReport(reader io.Reader) (Report, error) {
+	excelFile, err := excelize.OpenReader(reader, excelize.Options{
+		UnzipSizeLimit:    20 << 20,
+		UnzipXMLSizeLimit: 10 << 20,
+	})
 	if err != nil {
-		return nil, nil, fmt.Errorf("unable to open excel file from reader: %w", err)
+		return Report{}, fmt.Errorf("%w: %w", ErrNotExcel, err)
 	}
 	defer excelFile.Close()
-	return ImportAttendancePlayerRows(excelFile)
+	return importAttendanceWorkbook(excelFile)
 }
 
-// ImportAttendancePlayerRows reads the attendance rows from the first sheet
-// of file, whatever its name, since a MyClub export has only one sheet. It
-// returns the rows it skipped alongside them.
-func ImportAttendancePlayerRows(file *excelize.File) ([]AttendancePlayerRow, []SkippedRow, error) {
+// importAttendanceWorkbook reads the report from the first sheet of file,
+// whatever its name, since a MyClub export has only one sheet.
+func importAttendanceWorkbook(file *excelize.File) (Report, error) {
 	sheets := file.GetSheetList()
 	if len(sheets) == 0 {
-		return nil, nil, &MissingColumnsError{Columns: RequiredColumns()}
+		return Report{}, &MissingColumnsError{Columns: RequiredColumns()}
 	}
 	rows, err := file.GetRows(sheets[0])
 	if err != nil {
-		return nil, nil, fmt.Errorf("unable to read rows to import attendees from a file: %w", err)
+		return Report{}, fmt.Errorf("unable to read rows to import attendees from a file: %w", err)
 	}
 	return parseAttendanceSheet(rows)
 }
@@ -111,19 +133,25 @@ type columnPositions struct {
 // parseAttendanceSheet finds the header row, locates the required columns in
 // it by name, and parses every row below it as a player. A row that could
 // belong to an attending player but can't be read is skipped and returned
-// in the second list; the other rows are read.
-func parseAttendanceSheet(rows [][]string) ([]AttendancePlayerRow, []SkippedRow, error) {
+// with the reason; the other rows are read. The header and the row count are
+// returned with the errors too, since they describe the file.
+func parseAttendanceSheet(rows [][]string) (Report, error) {
 	headerIndex := findHeaderRow(rows)
 	if headerIndex == -1 {
-		return nil, nil, &MissingColumnsError{Columns: RequiredColumns()}
-	}
-	columns, err := findColumns(rows[headerIndex])
-	if err != nil {
-		return nil, nil, err
+		return Report{}, &MissingColumnsError{Columns: RequiredColumns()}
 	}
 	playerRows := rows[headerIndex+1:]
+	report := Report{HeaderFound: true, RowCount: countNonEmptyRows(playerRows)}
+	columns, err := findColumns(rows[headerIndex])
+	var missingErr *MissingColumnsError
+	if errors.As(err, &missingErr) {
+		missingErr.Found = nonEmptyCells(rows[headerIndex])
+	}
+	if err != nil {
+		return report, err
+	}
 	if len(playerRows) == 0 {
-		return nil, nil, ErrNoPlayers
+		return report, ErrNoPlayers
 	}
 
 	attendancePlayerRows := []AttendancePlayerRow{}
@@ -164,28 +192,51 @@ func parseAttendanceSheet(rows [][]string) ([]AttendancePlayerRow, []SkippedRow,
 		})
 	}
 	if !slices.ContainsFunc(attendancePlayerRows, func(row AttendancePlayerRow) bool { return row.Attendance == AttendanceIn }) {
-		return nil, skippedRows, ErrNoPlayers
+		report.Skipped = skippedRows
+		return report, ErrNoPlayers
 	}
-	return attendancePlayerRows, skippedRows, nil
+	report.Rows, report.Skipped = attendancePlayerRows, skippedRows
+	return report, nil
 }
 
-// findHeaderRow returns the index of the first row in which any cell is one
-// of the required headers, or -1 if there is none. Matching any one header,
-// not all of them, lets a report with a missing column still have a header
-// row, so the missing column can be named. Status values in player rows can
-// equal a header ("Osallistuu"), but the header row always comes first.
+// findHeaderRow returns the index of the first row holding the MyClub ID or
+// the name header, or -1 if there is none. Either one is enough, so a report
+// missing a column still has a header row and the missing column can be
+// named. The attendance header doesn't count: "Osallistuu" is also the
+// answer of a player who is coming, and their row must not be taken for the
+// header.
 func findHeaderRow(rows [][]string) int {
-	required := RequiredColumns()
 	for i, row := range rows {
 		for _, value := range row {
-			for _, header := range required {
-				if strings.TrimSpace(value) == header {
-					return i
-				}
+			value = strings.TrimSpace(value)
+			if value == ColumnMyClubID || value == ColumnName {
+				return i
 			}
 		}
 	}
 	return -1
+}
+
+// nonEmptyCells returns row's trimmed cells that aren't empty, in order.
+func nonEmptyCells(row []string) []string {
+	cells := []string{}
+	for _, value := range row {
+		if value = strings.TrimSpace(value); value != "" {
+			cells = append(cells, value)
+		}
+	}
+	return cells
+}
+
+// countNonEmptyRows returns how many of rows have at least one non-empty cell.
+func countNonEmptyRows(rows [][]string) int {
+	count := 0
+	for _, row := range rows {
+		if len(nonEmptyCells(row)) > 0 {
+			count++
+		}
+	}
+	return count
 }
 
 // findColumns returns where each required column is in header, or a

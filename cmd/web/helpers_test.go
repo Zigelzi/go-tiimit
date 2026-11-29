@@ -197,14 +197,16 @@ func wantStatus(t *testing.T, rec *httptest.ResponseRecorder, want int) {
 	}
 }
 
-// wantBodyContains fails the test when the response body lacks any of texts.
-// It lists every missing text, then prints the body once.
+// wantBodyContains fails the test when the response body lacks any of texts,
+// searched in the markup and in its text with HTML escapes undone, so both
+// attributes and texts such as "MyClub's" can be checked. It lists every
+// missing text, then prints the body once.
 func wantBodyContains(t *testing.T, rec *httptest.ResponseRecorder, texts ...string) {
 	t.Helper()
 	body := rec.Body.String()
 	var missing []string
 	for _, text := range texts {
-		if !strings.Contains(body, text) {
+		if !bodyHas(body, text) {
 			missing = append(missing, fmt.Sprintf("%q", text))
 		}
 	}
@@ -214,14 +216,15 @@ func wantBodyContains(t *testing.T, rec *httptest.ResponseRecorder, texts ...str
 	}
 }
 
-// wantBodyLacks fails the test when the response body contains any of texts.
-// It lists every text found, then prints the body once.
+// wantBodyLacks fails the test when the response body contains any of texts,
+// searched the same way as wantBodyContains. It lists every text found, then
+// prints the body once.
 func wantBodyLacks(t *testing.T, rec *httptest.ResponseRecorder, texts ...string) {
 	t.Helper()
 	body := rec.Body.String()
 	var found []string
 	for _, text := range texts {
-		if strings.Contains(body, text) {
+		if bodyHas(body, text) {
 			found = append(found, fmt.Sprintf("%q", text))
 		}
 	}
@@ -229,6 +232,12 @@ func wantBodyLacks(t *testing.T, rec *httptest.ResponseRecorder, texts ...string
 		t.Errorf("the page should not show %s, but does.\n\nThe page showed:\n%s",
 			strings.Join(found, ", "), visibleText(body))
 	}
+}
+
+// bodyHas reports whether body holds text in its markup or in its text with
+// HTML escapes undone.
+func bodyHas(body, text string) bool {
+	return strings.Contains(body, text) || strings.Contains(html.UnescapeString(body), text)
 }
 
 var (

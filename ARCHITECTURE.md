@@ -25,6 +25,7 @@ flowchart TD
     web --> db
     components --> view
     components --> auth
+    components --> file
     view --> practice
     view --> player
     practice --> player
@@ -65,8 +66,8 @@ Check it by hand with `go list -f '{{join .Imports "\n"}}' ./internal/practice |
 
 ## Conventions
 
-- An htmx request gets an HTML fragment back, and a redirect is sent as `HX-Redirect`; a plain form request gets a full page or a normal redirect. The exception is a reply that must show something once on the next page, such as the import summary on a new practice: it is the whole page, with `HX-Retarget: body`, `HX-Reswap: innerHTML` and `HX-Push-Url`, so a reload loads the page normally and nothing has to be stored. For this to work, a layout's empty error banner is a plain element (`errorBannerSlot`), not an out-of-band swap, or htmx would move it out of the new page.
-- Errors shown to the coach go through the error banner component; the log line says which operation failed and on which ids. A form that failed with something to show, such as the rows an import left out, shows it in an error panel above the form (`errorPanel`). A page or panel that lists player names after an htmx request carries `hx-history="false"`, so htmx doesn't save it in the browser's storage.
+- An htmx request gets an HTML fragment back, and a redirect is sent as `HX-Redirect`; a plain form request gets a full page or a normal redirect. The exception is a reply that must show something once on the next page, such as the import summary on a new practice or the page saying an attendance file can't be used: it is the whole page, with `HX-Retarget: body`, `HX-Reswap: innerHTML` and `HX-Push-Url` (`renderWholePage`), so a reload loads the page normally and nothing has to be stored. The refusal page's address (`/practices/import`) only leads Home, and a reply to a request from it uses `HX-Replace-Url`, so going back skips it. For this to work, a layout's empty error banner is a plain element (`errorBannerSlot`), not an out-of-band swap, or htmx would move it out of the new page.
+- Errors shown to the coach go through the error banner component; the log line says which operation failed and on which ids. An upload that set up nothing has its own page instead (`ImportRefusalPage`): the reasons, the hint and the way on. A page or panel that lists player names after an htmx request carries `hx-history="false"`, so htmx doesn't save it in the browser's storage.
 - Generated files are never edited by hand. `CLAUDE.md` says how to tell them apart.
 - Comments in production code (everything except `*_test.go`): a doc comment's first sentence starts with the name and says what it returns or does, so it works alone in `go doc`. Add more sentences only for a rule or a reason the code cannot show. Leave out spec ids (the tests carry the link to scenarios), history (that is git log), and the body retold in prose. Readers are LLM sessions first and Human-PM second: plain full sentences.
 - Tests: pure rules have table tests beside them in `internal/`. HTTP-level acceptance tests for milestone scenarios live in `cmd/web/*_test.go`, named after the handler file (`handlers_players_test.go`). They build the app on a fresh SQLite file in a temp directory, never `tiimit.db`, and drive `routes()` with `httptest`; the shared helpers (a logged-in coach, adding players and practices, readable checks on a page) are in `cmd/web/helpers_test.go`. Test data uses made-up names only. Tests don't call `t.Parallel`, because Goose keeps package-level state. A test's comment carries its scenario number (`// 01/S3: ...`).

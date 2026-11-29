@@ -53,3 +53,23 @@ func TestGeneratingPlayerURLs(t *testing.T) {
 
 	})
 }
+
+func TestImportRefusalRowsLine(t *testing.T) {
+	tests := []struct {
+		name    string
+		refusal ImportRefusal
+		want    string
+	}{
+		{"no count without a header row", ImportRefusal{Rows: 3}, ""},
+		{"no rows", ImportRefusal{Rows: 0, RowsKnown: true}, "0 rows"},
+		{"one row", ImportRefusal{Rows: 1, RowsKnown: true}, "1 row"},
+		{"several rows", ImportRefusal{Rows: 5, RowsKnown: true}, "5 rows"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.refusal.RowsLine(); got != tc.want {
+				t.Errorf("got %q want %q", got, tc.want)
+			}
+		})
+	}
+}

@@ -2,7 +2,7 @@
 
 Manual testing for the non-page endpoints — the ones HTMX calls for
 fragments and actions. The full-page routes (`GET /`, `GET /players`,
-`GET /practices/new`, `GET /practices/{id}`, `GET /login`) are left out:
+`GET /practices/{id}`, `GET /login`) are left out:
 you can already exercise those in a browser.
 
 **One request per endpoint.** The edge cases are written up in each

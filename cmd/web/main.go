@@ -91,7 +91,8 @@ func (cfg *webConfig) routes() http.Handler {
 	mux.HandleFunc("/{$}", cfg.handleIndexPage)
 
 	// Practices
-	mux.Handle("GET /practices/new", requireAuth(http.HandlerFunc(cfg.handleSetupPracticePage)))
+	mux.HandleFunc("GET /practices/new", handleRedirectHome)
+	mux.HandleFunc("GET "+importRefusalPath, handleRedirectHome)
 	mux.Handle("GET /practices/{id}", requireAuth(http.HandlerFunc(cfg.handleViewPracticePage)))
 	mux.Handle("GET /practices/{practice_id}/teams/{team_number}", requireAuth(http.HandlerFunc(cfg.handleViewTeam)))
 	mux.Handle("POST /practices/{practice_id}/players/{player_id}", requireAuth(http.HandlerFunc(cfg.handleMovePlayer)))

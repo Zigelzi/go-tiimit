@@ -3,6 +3,7 @@ package file
 import (
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -194,7 +195,8 @@ func TestParseAttendanceSheet(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got, skipped, err := parseAttendanceSheet(tc.rows)
+			sheet, err := parseAttendanceSheet(tc.rows)
+			got, skipped := sheet.Rows, sheet.Skipped
 
 			switch {
 			case tc.wantMissing != nil:
@@ -506,5 +508,155 @@ func TestRemoveDuplicates(t *testing.T) {
 				t.Errorf("got %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+// TestMissingColumnsDetails covers what a missing-columns error tells about
+// the file: whether a header row was recognised, the columns in it and the
+// rows below it.
+func TestMissingColumnsDetails(t *testing.T) {
+	allColumns := []string{"Jäsennumero", "Suku- ja etunimi", "Osallistuu"}
+
+	tests := []struct {
+		name        string
+		rows        [][]string
+		wantMissing []string
+		wantHeader  bool
+		wantFound   []string
+		wantRows    int
+	}{
+		{
+			name: "lists the header's columns and counts the rows below it, skipping empty rows",
+			rows: report([]string{"Suku- ja etunimi", "Osallistuu", "Sähköposti"},
+				[]string{"Testi Pelaaja", "Osallistuu", "testi@example.com"},
+				[]string{},
+				[]string{"Keksitty Nimi", "Ei osallistu", ""},
+			),
+			wantMissing: []string{"Jäsennumero"},
+			wantHeader:  true,
+			wantFound:   []string{"Suku- ja etunimi", "Osallistuu", "Sähköposti"},
+			wantRows:    2,
+		},
+		{
+			name:        "counts no rows for a header with nothing below it",
+			rows:        report([]string{"Jäsennumero", "Suku- ja etunimi"}),
+			wantMissing: []string{"Osallistuu"},
+			wantHeader:  true,
+			wantFound:   []string{"Jäsennumero", "Suku- ja etunimi"},
+			wantRows:    0,
+		},
+		{
+			name:        "leaves empty header cells out of the found columns",
+			rows:        report([]string{"Suku- ja etunimi", "", "Osallistuu", " ", ""}, []string{"Testi Pelaaja", "", "Osallistuu"}),
+			wantMissing: []string{"Jäsennumero"},
+			wantHeader:  true,
+			wantFound:   []string{"Suku- ja etunimi", "Osallistuu"},
+			wantRows:    1,
+		},
+		{
+			// "Osallistuu" is also an attending player's answer: their row must
+			// not be taken for the header, or their name would be listed.
+			name: "takes no header from a player row answering Osallistuu below an English header",
+			rows: report([]string{"Member number", "Last and first name", "Attendance"},
+				[]string{"9001", "Testi Pelaaja", "Osallistuu"},
+			),
+			wantMissing: allColumns,
+		},
+		{
+			name:        "takes no header from a row holding only the attendance column",
+			rows:        report([]string{"Osallistuu", "Sähköposti"}, []string{"Osallistuu", "testi@example.com"}),
+			wantMissing: allColumns,
+		},
+		{
+			name:        "recognises no header in an empty sheet",
+			rows:        [][]string{},
+			wantMissing: allColumns,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			sheet, err := parseAttendanceSheet(tc.rows)
+
+			var missingErr *MissingColumnsError
+			if !errors.As(err, &missingErr) {
+				t.Fatalf("want an error naming the missing columns %v, got %v", tc.wantMissing, err)
+			}
+			if !reflect.DeepEqual(missingErr.Columns, tc.wantMissing) {
+				t.Errorf("missing columns: got %v want %v", missingErr.Columns, tc.wantMissing)
+			}
+			if sheet.HeaderFound != tc.wantHeader {
+				t.Errorf("header found: got %v want %v", sheet.HeaderFound, tc.wantHeader)
+			}
+			if !reflect.DeepEqual(missingErr.Found, tc.wantFound) {
+				t.Errorf("found columns: got %v want %v", missingErr.Found, tc.wantFound)
+			}
+			if sheet.RowCount != tc.wantRows {
+				t.Errorf("rows: got %d want %d", sheet.RowCount, tc.wantRows)
+			}
+			// The error is logged, so it names only the missing columns: the
+			// file's other cells may be personal data.
+			for _, found := range missingErr.Found {
+				if !slices.Contains(missingErr.Columns, found) && strings.Contains(err.Error(), found) {
+					t.Errorf("the error text %q should not name the found column %q", err.Error(), found)
+				}
+			}
+			if strings.Contains(err.Error(), "Testi Pelaaja") {
+				t.Errorf("the error text %q should not hold a name from the file", err.Error())
+			}
+		})
+	}
+}
+
+// TestReportRowCount covers the rows counted below the header of a report
+// that could be read, and of one where nobody is attending.
+func TestReportRowCount(t *testing.T) {
+	tests := []struct {
+		name     string
+		rows     [][]string
+		wantRows int
+	}{
+		{
+			name: "counts every row below the header, attending or not",
+			rows: report(finnishHeader,
+				[]string{"9001", "Testi Pelaaja", "Mies", "Osallistuu"},
+				[]string{"9002", "Keksitty Nimi", "Nainen", "Ei osallistu"},
+				[]string{},
+				[]string{"9003", "Kuvitteellinen Henkilö", "Mies"},
+			),
+			wantRows: 3,
+		},
+		{
+			name:     "counts the rows when nobody is attending",
+			rows:     report(finnishHeader, []string{"9001", "Testi Pelaaja", "Mies", "Ei osallistu"}),
+			wantRows: 1,
+		},
+		{
+			name:     "counts no rows below a header with nothing under it",
+			rows:     report(finnishHeader),
+			wantRows: 0,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			sheet, _ := parseAttendanceSheet(tc.rows)
+			if !sheet.HeaderFound {
+				t.Errorf("the header should be found")
+			}
+			if sheet.RowCount != tc.wantRows {
+				t.Errorf("rows: got %d want %d", sheet.RowCount, tc.wantRows)
+			}
+		})
+	}
+}
+
+// TestImportAttendanceReportRefusesNonExcel covers a file that can't be
+// opened as an Excel workbook.
+func TestImportAttendanceReportRefusesNonExcel(t *testing.T) {
+	for _, content := range []string{"", "%PDF-1.4 not a spreadsheet", "PK\x03\x04 a broken zip"} {
+		_, err := ImportAttendanceReport(strings.NewReader(content))
+		if !errors.Is(err, ErrNotExcel) {
+			t.Errorf("%q: want ErrNotExcel, got %v", content, err)
+		}
 	}
 }

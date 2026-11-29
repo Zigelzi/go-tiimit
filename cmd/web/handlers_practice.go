@@ -51,12 +51,31 @@ func (cfg *webConfig) handleIndexPage(w http.ResponseWriter, r *http.Request) {
 	components.IndexPage(practiceSummaries, len(dbPlayers), int(userCount)).Render(r.Context(), w)
 }
 
-func (cfg *webConfig) handleSetupPracticePage(w http.ResponseWriter, r *http.Request) {
-	components.CreatePracticePage().Render(r.Context(), w)
+// handleRedirectHome sends the organizer to Home. It answers the old set-up
+// page's address, and the refusal page's address, which only exists as the
+// reply to an upload: nothing about the file is stored to show again.
+func handleRedirectHome(w http.ResponseWriter, r *http.Request) {
+	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
+// maxUploadBytes is the largest attendance report the upload accepts. A
+// MyClub export of a practice is tens of kilobytes; the limit stops a file
+// picked by mistake, such as a video, from being read into memory. It
+// matches nginx's default limit in front of the app on the Pi.
+const maxUploadBytes = 1 << 20
+
 func (cfg *webConfig) handleCreatePractice(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxUploadBytes)
 	formFile, header, err := r.FormFile("attendance-list")
+	var tooBig *http.MaxBytesError
+	if errors.As(err, &tooBig) {
+		log.Printf("refused an upload over %d bytes", maxUploadBytes)
+		renderImportRefusal(w, r, view.ImportRefusal{Reasons: []view.RefusalReason{{
+			Text: "The file is too big to be a MyClub report.",
+			Hint: hintExportAsExcel,
+		}}})
+		return
+	}
 	if err != nil {
 		log.Printf("Error parsing file from form: %v", err)
 		renderError(w, r, "Couldn't set up new practice. Contact administrator.")
@@ -64,27 +83,58 @@ func (cfg *webConfig) handleCreatePractice(w http.ResponseWriter, r *http.Reques
 	}
 	defer formFile.Close()
 
-	// The date is checked before the report is read, so a refused import
-	// shows nothing about the report's rows.
-	practiceDate, err := file.ParseDate(header.Filename)
-	if err != nil {
-		log.Printf("failed to parse date from the file name [%s]: %v", header.Filename, err)
-		renderError(w, r, "File name needs to have date in yyyy-mm-dd format. Check the file name and try again.")
+	// The checks run in this order: the file opens, its columns, the date in
+	// its name, an existing practice on that date, then its rows. The date
+	// checks come before any row is listed, so a refused duplicate shows no
+	// names.
+	report, err := file.ImportAttendanceReport(formFile)
+	if errors.Is(err, file.ErrNotExcel) {
+		log.Printf("refused a file that isn't an Excel workbook: %v", err)
+		renderImportRefusal(w, r, view.ImportRefusal{FileName: header.Filename, Reasons: []view.RefusalReason{{
+			Text: "The file isn't an .xlsx file.",
+			Hint: hintExportAsExcel,
+		}}})
 		return
 	}
-	existingID, err := cfg.queries.GetPracticeIDByDay(r.Context(), practiceDate.Format(time.DateOnly))
-	if err == nil {
+	refusal := view.ImportRefusal{FileName: header.Filename, Rows: report.RowCount, RowsKnown: report.HeaderFound}
+	var missingErr *file.MissingColumnsError
+	if errors.As(err, &missingErr) {
+		log.Printf("refused a report: %v", err)
+		refusal = withMissingColumns(refusal, missingErr, report.HeaderFound)
+	}
+	practiceDate, dateErr := file.ParseDate(header.Filename)
+	if dateErr != nil {
+		log.Printf("failed to parse date from the file name: %v", dateErr)
+		refusal.Reasons = append(refusal.Reasons, view.RefusalReason{
+			Text: "The file name has no date, so Tiumo can't tell which practice it is for.",
+			Hint: "Pick the file with the name MyClub gave it.",
+		})
+	}
+	if len(refusal.Reasons) > 0 {
+		renderImportRefusal(w, r, refusal)
+		return
+	}
+	if err != nil && !errors.Is(err, file.ErrNoPlayers) {
+		log.Printf("failed to parse the attendance rows in handler: %v", err)
+		renderError(w, r, "Couldn't process file to set up a new practice right now. Check that the file is formatted correctly and try again.")
+		return
+	}
+
+	existingID, existingErr := cfg.queries.GetPracticeIDByDay(r.Context(), practiceDate.Format(time.DateOnly))
+	if existingErr == nil {
 		log.Printf("refused a second practice on [%s], practice [%d] exists", practiceDate.Format(time.DateOnly), existingID)
-		renderOK(w, r, components.PracticeSetupForm(view.PracticeSetup{ExistingPracticeURL: fmt.Sprintf("/practices/%d", existingID)}))
+		refusal.Reasons = []view.RefusalReason{{Text: "A practice for this date already exists."}}
+		refusal.ExistingPracticeURL = fmt.Sprintf("/practices/%d", existingID)
+		renderImportRefusal(w, r, refusal)
 		return
 	}
-	if !errors.Is(err, sql.ErrNoRows) {
-		log.Printf("failed to look for a practice on [%s]: %v", practiceDate.Format(time.DateOnly), err)
+	if !errors.Is(existingErr, sql.ErrNoRows) {
+		log.Printf("failed to look for a practice on [%s]: %v", practiceDate.Format(time.DateOnly), existingErr)
 		renderError(w, r, "Couldn't set up new practice right now. Try again later.")
 		return
 	}
 
-	attendanceRows, skippedRows, err := file.ImportAttendancePlayerRowsFromReader(formFile)
+	attendanceRows, skippedRows := report.Rows, report.Skipped
 	// Logs carry row numbers and MyClub IDs only: player names are personal data.
 	for _, skipped := range skippedRows {
 		// An ID cell that isn't a number is free text and may hold a name.
@@ -96,12 +146,16 @@ func (cfg *webConfig) handleCreatePractice(w http.ResponseWriter, r *http.Reques
 	}
 	if errors.Is(err, file.ErrNoPlayers) && slices.ContainsFunc(skippedRows, file.SkippedRow.Attending) {
 		log.Printf("none of the attending rows could be read")
-		renderOK(w, r, components.PracticeSetupForm(view.PracticeSetup{LeftOut: importSummaryView(0, 0, skippedRows, nil).LeftOut}))
+		renderImportRefusal(w, r, withNoneInTeams(refusal, importSummaryView(0, 0, skippedRows, nil).LeftOut))
 		return
 	}
-	if err != nil {
-		log.Printf("failed to parse the attendance rows in handler: %v", err)
-		renderError(w, r, importErrorMessage(err))
+	if errors.Is(err, file.ErrNoPlayers) {
+		log.Printf("the report has no attending players")
+		refusal.Reasons = []view.RefusalReason{{
+			Text: "The report has no attending players.",
+			Hint: "Check that you exported the right practice.",
+		}}
+		renderImportRefusal(w, r, refusal)
 		return
 	}
 	log.Printf("parsed %d rows from attendance excel\n", len(attendanceRows))
@@ -167,7 +221,7 @@ func (cfg *webConfig) handleCreatePractice(w http.ResponseWriter, r *http.Reques
 
 	if len(confirmedPlayers) == 0 {
 		log.Printf("none of the %d attending rows matched a player in the roster", len(confirmedRows))
-		renderOK(w, r, components.PracticeSetupForm(view.PracticeSetup{LeftOut: importSummaryView(0, len(confirmedRows), skippedRows, notInRoster).LeftOut}))
+		renderImportRefusal(w, r, withNoneInTeams(refusal, importSummaryView(0, len(confirmedRows), skippedRows, notInRoster).LeftOut))
 		return
 	}
 
@@ -244,13 +298,9 @@ func (cfg *webConfig) handleCreatePractice(w http.ResponseWriter, r *http.Reques
 	summary := importSummaryView(len(team1)+len(team2), len(confirmedRows), skippedRows, notInRoster)
 	practiceView.ImportSummary = &summary
 
-	// The reply replaces the whole page and puts the practice's address in the
-	// address bar, so a reload loads the practice instead of sending the file
-	// again, and the summary shows only on this reply.
-	w.Header().Set("HX-Retarget", "body")
-	w.Header().Set("HX-Reswap", "innerHTML")
-	w.Header().Set("HX-Push-Url", fmt.Sprintf("/practices/%d", dbPracticeId))
-	components.PracticePage(practiceView).Render(r.Context(), w)
+	// A reload of the practice's address loads the practice instead of
+	// sending the file again, so the summary shows only on this reply.
+	renderWholePage(w, r, fmt.Sprintf("/practices/%d", dbPracticeId), components.PracticePage(practiceView))
 }
 
 func (cfg *webConfig) handleViewPracticePage(w http.ResponseWriter, r *http.Request) {
@@ -450,24 +500,52 @@ func (cfg *webConfig) handleViewTeam(w http.ResponseWriter, r *http.Request) {
 	renderOK(w, r, components.TeamPanel(teamView))
 }
 
-// importErrorMessage returns what the organizer is told when an attendance
-// report can't be read. A missing column gets a message naming it and the
-// columns to export, since the organizer chooses the columns in MyClub.
-func importErrorMessage(err error) string {
-	var missingErr *file.MissingColumnsError
-	switch {
-	case errors.As(err, &missingErr):
-		columnWord := "column"
-		if len(missingErr.Columns) > 1 {
-			columnWord = "columns"
-		}
-		return fmt.Sprintf("The report is missing the %s %s. Export the attendance report from MyClub in Finnish with the columns %s.",
-			columnWord, joinWithAnd(missingErr.Columns), joinWithAnd(file.RequiredColumns()))
-	case errors.Is(err, file.ErrNoPlayers):
-		return "The report has no attending players Tiimit can read. Check that you exported the right practice and try again."
-	default:
-		return "Couldn't process file to set up a new practice right now. Check that the file is formatted correctly and try again."
+// importRefusalPath is the address of the page saying a file can't be used.
+const importRefusalPath = "/practices/import"
+
+// renderImportRefusal replies to an upload with the page saying the file
+// can't be used, at its own address.
+func renderImportRefusal(w http.ResponseWriter, r *http.Request, refusal view.ImportRefusal) {
+	renderWholePage(w, r, importRefusalPath, components.ImportRefusalPage(refusal))
+}
+
+// hintExportAsExcel is the hint for a file that isn't a MyClub report at all.
+const hintExportAsExcel = "Export the practice's participants from MyClub as .xlsx."
+
+// withNoneInTeams returns refusal for a report where none of the attending
+// rows could be put in the teams, listing them in leftOut.
+func withNoneInTeams(refusal view.ImportRefusal, leftOut []view.SkippedPlayer) view.ImportRefusal {
+	refusal.Reasons = []view.RefusalReason{{
+		Text: "None of the attending players could be put in the teams.",
+		Hint: "Add missing players in Players before the next practice.",
+	}}
+	refusal.LeftOut = leftOut
+	return refusal
+}
+
+// withMissingColumns returns refusal with the reason a report lacking the
+// columns in missingErr can't be used, and the columns to list. headerFound
+// says whether the report had a header row to list columns from.
+func withMissingColumns(refusal view.ImportRefusal, missingErr *file.MissingColumnsError, headerFound bool) view.ImportRefusal {
+	refusal.MissingColumns = missingErr.Columns
+	if !headerFound {
+		refusal.Reasons = append(refusal.Reasons, view.RefusalReason{
+			Text: "Tiumo found none of the columns it needs.",
+			Hint: "Export the report from MyClub in Finnish.",
+		})
+		return refusal
 	}
+	columnWord := "column"
+	if len(missingErr.Columns) > 1 {
+		columnWord = "columns"
+	}
+	columns := joinWithAnd(missingErr.Columns)
+	refusal.Reasons = append(refusal.Reasons, view.RefusalReason{
+		Text: fmt.Sprintf("The file has no %s %s.", columns, columnWord),
+		Hint: "Select these columns in MyClub's export dialog and export again.",
+	})
+	refusal.FoundColumns = missingErr.Found
+	return refusal
 }
 
 // joinWithAnd joins items as "a, b and c".

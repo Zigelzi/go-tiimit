@@ -1,0 +1,27 @@
+package components
+
+// attendanceUpload is the form that uploads an attendance report as soon as
+// a file is picked. Its children are what the organizer taps to pick the
+// file. The reply either replaces the whole page or shows an error banner, so
+// the form swaps nothing itself. Clearing the field after each request lets
+// the same file be picked again after an error. "Uploading..." takes no space
+// until htmx marks the form with htmx-request while the upload runs. An
+// upload refused before Tiumo answers it shows the error banner
+// (static/upload.js).
+templ attendanceUpload() {
+	<form
+		hx-post="/practice"
+		hx-trigger="change"
+		hx-encoding="multipart/form-data"
+		hx-swap="none"
+		hx-on::after-request="this.reset()"
+		hx-on::response-error="showUploadError(event)"
+		hx-on::send-error="showUploadError(event)"
+	>
+		<label class="block cursor-pointer rounded-xl focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-pitch-700">
+			{ children... }
+			<input class="sr-only" type="file" name="attendance-list" accept=".xlsx"/>
+		</label>
+		<p class="hidden mt-2 text-right text-sm text-sand-800 [.htmx-request_&]:block">Uploading...</p>
+	</form>
+}

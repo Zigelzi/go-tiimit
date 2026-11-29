@@ -179,12 +179,42 @@ func (epr EditPlayerRow) HasError(field string) bool {
 	return ok
 }
 
-// PracticeSetup is what the set-up form shows above itself after an import
-// that set up no practice: the rows left out when nobody could be put in the
-// teams, or the address of the practice that already exists for the date.
-type PracticeSetup struct {
+// ImportRefusal is the page saying an attendance file can't be used, since no
+// practice was set up from it. FileName is the uploaded file's name.
+// FoundColumns and MissingColumns are listed when columns are the problem;
+// FoundColumns is empty when no header row was recognised. Rows is the rows
+// below the header, shown only when RowsKnown. LeftOut lists the rows when
+// nobody attending could be put in the teams, and ExistingPracticeURL is set
+// when the date already has a practice.
+type ImportRefusal struct {
+	FileName            string
+	Reasons             []RefusalReason
+	FoundColumns        []string
+	MissingColumns      []string
+	Rows                int
+	RowsKnown           bool
 	LeftOut             []SkippedPlayer
 	ExistingPracticeURL string
+}
+
+// RowsLine returns the row count as the page shows it, such as "5 rows", or
+// an empty string when the count isn't known.
+func (r ImportRefusal) RowsLine() string {
+	switch {
+	case !r.RowsKnown:
+		return ""
+	case r.Rows == 1:
+		return "1 row"
+	default:
+		return fmt.Sprintf("%d rows", r.Rows)
+	}
+}
+
+// RefusalReason is one reason a file can't be used, with the hint on what to
+// do about it. Hint is empty when there is nothing to change in the file.
+type RefusalReason struct {
+	Text string
+	Hint string
 }
 
 // ImportSummary is what the organizer sees on top of a practice right after
