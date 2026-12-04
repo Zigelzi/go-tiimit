@@ -61,7 +61,7 @@ Players don't use Tiimit directly, but by signing up to practices in separate ap
 
 | Flow                    | Success looks like                                                                       | Rating (1–5) |
 | ----------------------- | ---------------------------------------------------------------------------------------- | ------------ |
-| User management         | Organizer can set up their account and log in to Tiimit securely and in less than 5 mins | 1            |
+| User management         | Organizer can set up their account and log in to Tiimit securely and in less than 5 mins | 3            |
 | Team player management  | A new player is playable at the next practice without SSH or the CLI.                    | 4            |
-| Setting up the practice | Teams are ready in under a minute and feel even on the pitch.                            | 3            |
+| Setting up the practice | Teams are ready in under a minute and feel even on the pitch.                            | 4            |
 | Running the practice    | Vests handed out one-handed, without scrolling back to check the count.                  | 4            |
