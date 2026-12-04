@@ -14,6 +14,7 @@ One fact lives in exactly one file. When two files would state the same thing, o
 | `user-flows.md` | Human-PM's file: who uses Tiimit, the flows they go through, and each flow's success measure and current rating (1 to 5). Agents read it, and edit it only to keep references to flows and steps in sync; the ratings are Human-PM's alone. |
 | `product-notes.md` | Reference for agents: dated observations from use, and the ideas list (`I1`, `I2`, ...). Agents keep it up to date. |
 | `feedback-messages.md` | How Tiumo words what happened after an action: the banner's tones, titles, descriptions and actions. Every new or changed message follows it. |
+| `analytics.md` | What Tiumo sends to PostHog: the rules every event follows, what is sent today, and each proposed event with its properties and the metric it serves. |
 | `domain-model.md` | Shared entities (Player, Practice, …). Each entity and how it is stored. |
 | [`../ARCHITECTURE.md`](../ARCHITECTURE.md) | How the code is organised (at the repository root): the layers, the rules between them, and where new code goes. Updated before a merge when a layer, rule, package job or decision changed; see step 7 of `constitution.md`. |
 | `milestones/NN-name.md` | One unit of work. See below. |

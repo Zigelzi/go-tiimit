@@ -38,12 +38,7 @@ Numbers are stable: a done or dropped idea keeps its number and is ticked, never
   - Balance run power and ball handling separately. Trying every split is fast at today's size (20 players: about 185,000 splits); around 30 players or with three teams it needs a smarter method.
   - Suggest a swap when the teams are uneven.
   - Keep: goalies split evenly so they can rotate; team sizes differ by at most one.
-- [ ] **I43** Analytics events to measure I41, added before any change to the split so there is a baseline of a few weeks. Sent from the server with a plain HTTP POST to PostHog's capture API (no new dependency). Never a player's name or ID, only scores and totals. Primary metric: the share of practices with at least one balancing move (today roughly 1 in 2 or 3).
-  - `practice_created`: `distribution_version` (a constant next to the split code, changed with the algorithm), `player_count`, `goalie_count`, `run_power_diff`, `ball_handling_diff`, `top_runners_split`, `top_runner_count`.
-  - `player_moved`: `minutes_since_created` (separates review moves from moves during practice), `move_number`, the moved player's `run_power`, `ball_handling` and `is_goalie`, and `run_power_diff`, `ball_handling_diff` and `top_runners_split`, each `_before` and `_after` the move.
-  - Top runners: every player in the practice, goalies included, whose run power is at least the second-highest run power there. Ties are all in, so there can be more than two. `top_runners_split` is true when the teams' numbers of top runners differ by at most one. Fewer than two players: not sent.
-  - Optional: `practice_rated` if I44 is built, the only measure of the real outcome; `balance_warning_shown` if I41 adds a warning.
-  - At one or two practices a week the numbers show a direction, not proof.
+- [ ] **I43** Analytics events that measure I41, added before the split changes so there is a baseline: `practice_created` and `player_moved`. Details in [`analytics.md`](analytics.md).
 - [ ] **I42** Select the number of teams to create to a practice (2 or 3 teams).
   - [ ] Now we get 22+ players on a small field, so sometimes we play with 3 team tournament, so one practice can have three teams (8v8v8).
 
@@ -55,7 +50,7 @@ Numbers are stable: a done or dropped idea keeps its number and is ticked, never
 - [x] **I13** Label the team tabs by vest colour, by team number, or both. Check how the coach actually refers to the teams during a session. *(legacy/practices.md, open decision)*
 - [ ] **I14** Keep two devices in sync when two coaches hand out vests at once. Only worth it if that starts happening.
 - [ ] **I24** Inactive players are still distributed into teams. Found before milestone 00; left alone there because it changes what a coach sees.
-- [ ] **I44** Rate how even the games were after the practice: one tap, 1 to 5, by the organizer who ran it. The only measure of what I41 is for (even games, not fewer moves): a split can need no moves and still give lopsided games, for example when the scores are off. Sends `practice_rated` (I43) with the rating and the practice's `distribution_version`. Open: who rates when two organizers were there, and how the organizer is reminded to rate. Free alternative: a note on the phone after each practice.
+- [ ] **I44** Rate how even the games were after the practice: one tap, 1 to 5, by the organizer who ran it. The only measure of what I41 is for (even games, not fewer moves): a split can need no moves and still give lopsided games, for example when the scores are off. Sends `practice_rated` ([`analytics.md`](analytics.md)). Open: who rates when two organizers were there, and how the organizer is reminded to rate. Free alternative: a note on the phone after each practice.
 
 ### User management
 
