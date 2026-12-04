@@ -42,7 +42,7 @@ Numbers are stable: a done or dropped idea keeps its number and is ticked, never
   - `practice_created`: `distribution_version` (a constant next to the split code, changed with the algorithm), `player_count`, `goalie_count`, `run_power_diff`, `ball_handling_diff`, `top_runners_split`, `top_runner_count`.
   - `player_moved`: `minutes_since_created` (separates review moves from moves during practice), `move_number`, the moved player's `run_power`, `ball_handling` and `is_goalie`, and `run_power_diff`, `ball_handling_diff` and `top_runners_split`, each `_before` and `_after` the move.
   - Top runners: every player in the practice, goalies included, whose run power is at least the second-highest run power there. Ties are all in, so there can be more than two. `top_runners_split` is true when the teams' numbers of top runners differ by at most one. Fewer than two players: not sent.
-  - Optional: `practice_rated` (how even the games felt, 1 to 5), the only measure of the real outcome; `balance_warning_shown` if I41 adds a warning.
+  - Optional: `practice_rated` if I44 is built, the only measure of the real outcome; `balance_warning_shown` if I41 adds a warning.
   - At one or two practices a week the numbers show a direction, not proof.
 - [ ] **I42** Select the number of teams to create to a practice (2 or 3 teams).
   - [ ] Now we get 22+ players on a small field, so sometimes we play with 3 team tournament, so one practice can have three teams (8v8v8).
@@ -55,6 +55,7 @@ Numbers are stable: a done or dropped idea keeps its number and is ticked, never
 - [x] **I13** Label the team tabs by vest colour, by team number, or both. Check how the coach actually refers to the teams during a session. *(legacy/practices.md, open decision)*
 - [ ] **I14** Keep two devices in sync when two coaches hand out vests at once. Only worth it if that starts happening.
 - [ ] **I24** Inactive players are still distributed into teams. Found before milestone 00; left alone there because it changes what a coach sees.
+- [ ] **I44** Rate how even the games were after the practice: one tap, 1 to 5, by the organizer who ran it. The only measure of what I41 is for (even games, not fewer moves): a split can need no moves and still give lopsided games, for example when the scores are off. Sends `practice_rated` (I43) with the rating and the practice's `distribution_version`. Open: who rates when two organizers were there, and how the organizer is reminded to rate. Free alternative: a note on the phone after each practice.
 
 ### User management
 
