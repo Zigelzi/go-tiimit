@@ -12,7 +12,7 @@ Numbers are stable: a done or dropped idea keeps its number and is ticked, never
 
 ### Team player management
 
-- [ ] **I1** Where the coach finds a player's MyClub ID when adding one by hand. Assumed they look it up in MyClub; revisit if it proves to be friction. *(legacy/players.md)*
+- [x] **I1** Where the coach finds a player's MyClub ID when adding one by hand. Assumed they look it up in MyClub; revisit if it proves to be friction. *(legacy/players.md)*
 - [x] **I2** Mark a player as goalie or not; archive and unarchive players. Done before the switch to this workflow: goalie editing and setting players inactive or active again. *(legacy/improvements.md)*
 
 ### Setting up the practice
@@ -31,13 +31,15 @@ Numbers are stable: a done or dropped idea keeps its number and is ticked, never
 - [ ] **I40** Show the remaining upload failure about the file's contents (a damaged file whose rows can't be read) on the "No practice was set up" page, instead of an error banner. From 07/Q6; the other one it named was dead code, removed in 07.
 - [ ] **I39** One banner component for every page, from the design project's "Error banner" page. Mostly done in milestone 07: the error, warning and success tones, the red banner at the top of every page, the import summary as an amber or green banner, scrolling to an error, and the wording rules in `feedback-messages.md`. Left: a retry button (goes with I12), chips for missing columns, and "Show all N" after 3 rows (07 kept the left-out list hidden until tapped instead).
 - [x] **I38** Set up from Home with export guidance (Option B, frames B1, B5 and B6 of the design project's "Setup flow options" page). Done in milestone 06: the Home card uploads on pick, a sheet names the three columns, and a file that can't be used gets its own page with the reason, the columns found and missing, and the way on.
+- [ ] Select the number of teams to create to a practice (2 or 3 teams).
+  - [ ] Now we get 22+ players on a small field, so sometimes we play with 3 team tournament, so one practice can have three teams (8v8v8).
 
 ### Running the practice
 
 - [ ] **I4** Distribute players who showed up without signing up (Running the practice, step 3).
 - [ ] **I11** Show the number of players on the practice card.
 - [ ] **I12** A vest tick that fails to save is visible on screen. Open decision: rely on the mismatch with the header count (recommended there), or untick the box automatically. *(legacy/practices.md, slice 2)*
-- [ ] **I13** Label the team tabs by vest colour, by team number, or both. Check how the coach actually refers to the teams during a session. *(legacy/practices.md, open decision)*
+- [x] **I13** Label the team tabs by vest colour, by team number, or both. Check how the coach actually refers to the teams during a session. *(legacy/practices.md, open decision)*
 - [ ] **I14** Keep two devices in sync when two coaches hand out vests at once. Only worth it if that starts happening.
 - [ ] **I24** Inactive players are still distributed into teams. Found before milestone 00; left alone there because it changes what a coach sees.
 
