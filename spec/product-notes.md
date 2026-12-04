@@ -5,6 +5,7 @@ Reference for agents: dated observations from use, and the ideas list. Agents ke
 ## Observations
 
 - 2026-11-17: Switched to the agentic workflow. Everything shipped before this date is described in [`legacy/`](legacy/); this file's ideas were extracted from it.
+- 2026-12-04: Reviewing the teams after setup (Setting up the practice, step 4) is the most annoying step so far. The organizer moves a player every 2nd or 3rd practice. Uneven games have come from one team getting the good runners while the other got the good ball handlers; the warning sign looked for first is two of the fastest runners on the same team. Updating some players' scores to be more accurate has already made games more even, and the 5/5 default for new players is a good enough guess.
 
 ## Ideas
 
@@ -31,6 +32,12 @@ Numbers are stable: a done or dropped idea keeps its number and is ticked, never
 - [ ] **I40** Show the remaining upload failure about the file's contents (a damaged file whose rows can't be read) on the "No practice was set up" page, instead of an error banner. From 07/Q6; the other one it named was dead code, removed in 07.
 - [ ] **I39** One banner component for every page, from the design project's "Error banner" page. Mostly done in milestone 07: the error, warning and success tones, the red banner at the top of every page, the import summary as an amber or green banner, scrolling to an error, and the wording rules in `feedback-messages.md`. Left: a retry button (goes with I12), chips for missing columns, and "Show all N" after 3 rows (07 kept the left-out list hidden until tapped instead).
 - [x] **I38** Set up from Home with export guidance (Option B, frames B1, B5 and B6 of the design project's "Setup flow options" page). Done in milestone 06: the Home card uploads on pick, a sheet names the three columns, and a file that can't be used gets its own page with the reason, the columns found and missing, and the way on.
+- [ ] **I41** Make reviewing the teams quicker (Setting up the practice, step 4). Cause: the split balances one combined score (run power x 1.2 + ball handling), so a team of runners and a team of ball handlers can have equal totals. Run power matters most, and spreading the fastest runners matters more than equal totals. Options, cheapest first:
+  - Show run power and ball handling per team (and maybe the top runners), updated after each move. Builds on I9. Prototype the look first.
+  - Split the fastest runners first (the top two on different teams), then balance totals.
+  - Balance run power and ball handling separately. Trying every split is fast at today's size (20 players: about 185,000 splits); around 30 players or with three teams it needs a smarter method.
+  - Suggest a swap when the teams are uneven.
+  - Keep: goalies split evenly so they can rotate; team sizes differ by at most one.
 - [ ] Select the number of teams to create to a practice (2 or 3 teams).
   - [ ] Now we get 22+ players on a small field, so sometimes we play with 3 team tournament, so one practice can have three teams (8v8v8).
 
