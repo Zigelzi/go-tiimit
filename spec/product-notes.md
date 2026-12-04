@@ -38,7 +38,7 @@ Numbers are stable: a done or dropped idea keeps its number and is ticked, never
   - Balance run power and ball handling separately. Trying every split is fast at today's size (20 players: about 185,000 splits); around 30 players or with three teams it needs a smarter method.
   - Suggest a swap when the teams are uneven.
   - Keep: goalies split evenly so they can rotate; team sizes differ by at most one.
-- [ ] Select the number of teams to create to a practice (2 or 3 teams).
+- [ ] **I42** Select the number of teams to create to a practice (2 or 3 teams).
   - [ ] Now we get 22+ players on a small field, so sometimes we play with 3 team tournament, so one practice can have three teams (8v8v8).
 
 ### Running the practice
