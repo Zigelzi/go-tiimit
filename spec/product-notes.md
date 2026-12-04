@@ -38,6 +38,12 @@ Numbers are stable: a done or dropped idea keeps its number and is ticked, never
   - Balance run power and ball handling separately. Trying every split is fast at today's size (20 players: about 185,000 splits); around 30 players or with three teams it needs a smarter method.
   - Suggest a swap when the teams are uneven.
   - Keep: goalies split evenly so they can rotate; team sizes differ by at most one.
+- [ ] **I43** Analytics events to measure I41, added before any change to the split so there is a baseline of a few weeks. Sent from the server with a plain HTTP POST to PostHog's capture API (no new dependency). Never a player's name or ID, only scores and totals. Primary metric: the share of practices with at least one balancing move (today roughly 1 in 2 or 3).
+  - `practice_created`: `distribution_version` (a constant next to the split code, changed with the algorithm), `player_count`, `goalie_count`, `run_power_diff`, `ball_handling_diff`, `top_runners_split`, `top_runner_count`.
+  - `player_moved`: `minutes_since_created` (separates review moves from moves during practice), `move_number`, the moved player's `run_power`, `ball_handling` and `is_goalie`, and `run_power_diff`, `ball_handling_diff` and `top_runners_split`, each `_before` and `_after` the move.
+  - Top runners: every player in the practice, goalies included, whose run power is at least the second-highest run power there. Ties are all in, so there can be more than two. `top_runners_split` is true when the teams' numbers of top runners differ by at most one. Fewer than two players: not sent.
+  - Optional: `practice_rated` (how even the games felt, 1 to 5), the only measure of the real outcome; `balance_warning_shown` if I41 adds a warning.
+  - At one or two practices a week the numbers show a direction, not proof.
 - [ ] **I42** Select the number of teams to create to a practice (2 or 3 teams).
   - [ ] Now we get 22+ players on a small field, so sometimes we play with 3 team tournament, so one practice can have three teams (8v8v8).
 
